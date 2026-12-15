@@ -568,5 +568,150 @@ class _TradeState extends State<TradePage> {
                             const Text('Entry',
                                 style: TextStyle(
                                     color: Colors.grey, fontSize: 12)),
-                            Text(q > 0 && a != null ? money(a) : '-'),
+                            Text(q > 0 && a != null ? money(a) : '-'),                          ]),
+                      Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('P&L',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
+                            Text(money(g),
+                                style: TextStyle(color: tone(g))),
+                          ]),
+                    ]),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: input,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Quantity')),
+              const SizedBox(height: 8),
+              Text('Cash ${money(store.cash)}'),
+              const SizedBox(height: 12),
+              Row(children: [
+                button('BUY', green, true),
+                const SizedBox(width: 12),
+                button('SELL', red, false),
+              ]),
+            ]);
+          },
+        ),
+      );
+}
+
+class LinePainter extends CustomPainter {
+  final List<double> data;
+  LinePainter(this.data);
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (data.length < 2) return;
+    final lo = data.reduce(min), range = data.reduce(max) - lo;
+    final path = Path();
+    for (var i = 0; i < data.length; i++) {
+      final x = i * size.width / (data.length - 1);
+      final y = range == 0
+          ? size.height / 2
+          : size.height - (data[i] - lo) / range * size.height;
+      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    }
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = tone(data.last - data.first)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(LinePainter old) => true;
+}
+
+class ChartPainter extends CustomPainter {
+  final List<List<double>> data;
+  final double visible, offset, last;
+  final double? entry;
+  ChartPainter(this.data, this.visible, this.offset, this.entry, this.last);
+
+  void label(Canvas canvas, String t, Offset o, Color col, [Color? back]) {
+    final tp = TextPainter(
+        text: TextSpan(text: t, style: TextStyle(color: col, fontSize: 11)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    if (back != null) {
+      canvas.drawRect(
+          Rect.fromLTWH(o.dx - 3, o.dy - 1, tp.width + 6, tp.height + 2),
+          Paint()..color = back);
+    }
+    tp.paint(canvas, o);
+  }
+
+  void dashed(Canvas canvas, double y, double w, Paint paint) {
+    for (double x = 0; x < w; x += 10) {
+      canvas.drawLine(Offset(x, y), Offset(x + 5, y), paint);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (data.isEmpty) return;
+    const axis = 62.0;
+    final w = size.width - axis;
+    final n = min(max(visible.round(), 5), data.length);
+    final end = min(max(data.length - offset.round(), n), data.length);
+    final begin = end - n;
+    final view = data.sublist(begin, end);
+    var hi = view.map((c) => c[1]).reduce(max);
+    var lo = view.map((c) => c[2]).reduce(min);
+    final pad = (hi - lo) * 0.08;
+    hi += pad;
+    lo -= pad;
+    final range = hi == lo ? 1.0 : hi - lo;
+    double y(double v) => (hi - v) / range * size.height;
+
+    final grid = Paint()
+      ..color = const Color(0xFF222838)
+      ..strokeWidth = 1;
+    for (var i = 0; i <= 4; i++) {
+      final gy = size.height * i / 4;
+      canvas.drawLine(Offset(0, gy), Offset(w, gy), grid);
+      label(canvas, priceText(hi - range * i / 4), Offset(w + 4, gy - 6),
+          Colors.grey);
+    }
+
+    final step = w / n;
+    for (var i = 0; i < view.length; i++) {
+      final c = view[i];
+      final x = i * step + step / 2;
+      final paint = Paint()
+        ..color = tone(c[3] - c[0])
+        ..strokeWidth = 1.2;
+      canvas.drawLine(Offset(x, y(c[1])), Offset(x, y(c[2])), paint);
+      canvas.drawRect(
+          Rect.fromLTRB(x - step * .35, y(max(c[0], c[3])), x + step * .35,
+              y(min(c[0], c[3])) + 1),
+          paint);
+    }
+
+    final e = entry;
+    if (e != null && e >= lo && e <= hi) {
+      final paint = Paint()
+        ..color = const Color(0xFFF0B64B)
+        ..strokeWidth = 1.2;
+      dashed(canvas, y(e), w, paint);
+      label(canvas, priceText(e), Offset(w + 4, y(e) - 6), Colors.black,
+          const Color(0xFFF0B64B));
+    }
+
+    if (last >= lo && last <= hi) {
+      final col = tone(view.last[3] - view.last[0]);
+      dashed(canvas, y(last), w, Paint()..color = col..strokeWidth = 1);
+      label(canvas, priceText(last), Offset(w + 4, y(last) - 6), Colors.white,
+          col);
+    }
+  }
+
+  @override
+  bool shouldRepaint(ChartPainter old) => true;
+}
              
