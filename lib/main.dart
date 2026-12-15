@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -13,11 +12,15 @@ const fee = 0.001;
 const green = Color(0xFF22C55E), red = Color(0xFFEF4444);
 const bg = Color(0xFF0A0D16), card = Color(0xFF131722);
 const blue = Color(0xFF4F8CFF);
+const frames = ['1m', '5m', '15m', '1h', '4h', '1d'];
 
 String money(double v) =>
     '${v < 0 ? '-' : ''}\$${v.abs().toStringAsFixed(v.abs() < 1 && v != 0 ? 5 : 2)}';
+String priceText(double v) =>
+    v.toStringAsFixed(v >= 100 ? 2 : (v >= 1 ? 3 : 5));
 Color tone(double v) => v < 0 ? red : green;
 String name(String s) => s.replaceAll('USDT', '');
+double cl(double v, double a, double b) => v < a ? a : (v > b ? b : v);
 
 class Store extends ChangeNotifier {
   double cash = start;
@@ -433,14 +436,17 @@ class TradePage extends StatefulWidget {
 
 class _TradeState extends State<TradePage> {
   List<List<double>> candles = [];
+  String tf = '15m';
+  double visible = 50, offset = 0, startVisible = 50;
   final input = TextEditingController();
   Timer? timer;
 
   Future<void> fetch() async {
+    final t = tf;
     try {
       final r = await http.get(Uri.https(host, '/api/v3/klines',
-          {'symbol': widget.symbol, 'interval': '1m', 'limit': '40'}));
-      if (r.statusCode != 200 || !mounted) return;
+          {'symbol': widget.symbol, 'interval': t, 'limit': '300'}));
+      if (r.statusCode != 200 || !mounted || t != tf) return;
       setState(() => candles = [
             for (final k in jsonDecode(r.body))
               [for (var i = 1; i <= 4; i++) double.parse(k[i])]
@@ -474,90 +480,93 @@ class _TradeState extends State<TradePage> {
           onPressed: () => order(buy),
           child: Text(label)));
 
+  void onScale(ScaleUpdateDetails d) {
+    final width = MediaQuery.of(context).size.width - 32 - 62;
+    setState(() {
+      final maxVisible = max(10.0, candles.length.toDouble());
+      if (d.scale != 1.0) {
+        visible = cl(startVisible / d.scale, 10.0, maxVisible);
+      }
+      final step = width / visible;
+      offset = cl(offset + d.focalPointDelta.dx / step, 0.0,
+          max(0.0, candles.length - visible));
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.symbol)),
+        appBar: AppBar(title: Text('${name(widget.symbol)} / USDT')),
         body: ListenableBuilder(
           listenable: store,
-          builder: (context, _) =>
-              ListView(padding: const EdgeInsets.all(16), children: [
-            Text(money(store.price[widget.symbol] ?? 0),
-                style:
-                    const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-            const Text('1 minute chart', style: TextStyle(color: Colors.grey)),
-            SizedBox(
-                height: 280,
-                width: double.infinity,
-                child: CustomPaint(painter: CandlePainter(candles))),
-            TextField(
-                controller: input,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Quantity')),
-            const SizedBox(height: 8),
-            Text(
-                'Cash ${money(store.cash)}   Holding ${store.qty[widget.symbol] ?? 0}'),
-            const SizedBox(height: 12),
-            Row(children: [
-              button('BUY', green, true),
-              const SizedBox(width: 12),
-              button('SELL', red, false),
-            ]),
-          ]),
-        ),
-      );
-}
-
-class LinePainter extends CustomPainter {
-  final List<double> data;
-  LinePainter(this.data);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (data.length < 2) return;
-    final lo = data.reduce(min), range = data.reduce(max) - lo;
-    final path = Path();
-    for (var i = 0; i < data.length; i++) {
-      final x = i * size.width / (data.length - 1);
-      final y = range == 0
-          ? size.height / 2
-          : size.height - (data[i] - lo) / range * size.height;
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
-    }
-    canvas.drawPath(
-        path,
-        Paint()
-          ..color = tone(data.last - data.first)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-  }
-
-  @override
-  bool shouldRepaint(LinePainter old) => true;
-}
-
-class CandlePainter extends CustomPainter {
-  final List<List<double>> data;
-  CandlePainter(this.data);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (data.isEmpty) return;
-    final hi = data.map((c) => c[1]).reduce(max);
-    final lo = data.map((c) => c[2]).reduce(min);
-    final range = hi == lo ? 1.0 : hi - lo;
-    double y(double v) => (hi - v) / range * size.height;
-    final step = size.width / data.length;
-    for (var i = 0; i < data.length; i++) {
-      final c = data[i];
-      final x = i * step + step / 2;
-      final paint = Paint()..color = tone(c[3] - c[0]);
-      canvas.drawLine(Offset(x, y(c[1])), Offset(x, y(c[2])), paint);
-      canvas.drawRect(
-          Rect.fromLTRB(x - step * .3, y(max(c[0], c[3])), x + step * .3,
-              y(min(c[0], c[3])) + 1),
-          paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(CandlePainter old) => true;
-}
+          builder: (context, _) {
+            final s = widget.symbol;
+            final p = store.price[s] ?? 0;
+            final c = store.change[s] ?? 0;
+            final q = store.qty[s] ?? 0;
+            final a = store.avg[s];
+            final g = (q > 0 && a != null) ? q * (p - a) : 0.0;
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(money(p),
+                        style: const TextStyle(
+                            fontSize: 28, fontWeight: FontWeight.bold)),
+                    const SizedBox(width: 10),
+                    Text('${c.toStringAsFixed(2)}% (24h)',
+                        style: TextStyle(color: tone(c))),
+                  ]),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, children: [
+                for (final t in frames)
+                  ChoiceChip(
+                    label: Text(t),
+                    selected: t == tf,
+                    onSelected: (_) {
+                      setState(() {
+                        tf = t;
+                        offset = 0;
+                        visible = 50;
+                        candles = [];
+                      });
+                      fetch();
+                    },
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onScaleStart: (_) => startVisible = visible,
+                onScaleUpdate: onScale,
+                child: SizedBox(
+                    height: 340,
+                    width: double.infinity,
+                    child: CustomPaint(
+                        painter: ChartPainter(candles, visible, offset,
+                            q > 0 ? a : null, p))),
+              ),
+              const Text('Do ungli se zoom, ungli ghumakar peeche dekho',
+                  style: TextStyle(color: Colors.grey, fontSize: 12)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: card, borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Holding',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
+                            Text(q.toStringAsFixed(4)),
+                          ]),
+                      Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Entry',
+                                style: TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
+                            Text(q > 0 && a != null ? money(a) : '-'),
+             
