@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'trade.dart';
+import 'india.dart';
 
 const descriptions = {
   'BTCUSDT': 'Bitcoin / TetherUS',
@@ -237,6 +238,48 @@ Widget watchRow(BuildContext context, String s) {
   );
 }
 
+Widget indexRow(String sym) {
+  final q = india.quotes[sym];
+  final up = (q?.change ?? 0) >= 0;
+  final col = up ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
+  final name = indianIndices[sym]!;
+  return box(
+    child: Row(children: [
+      CircleAvatar(
+        radius: 22,
+        backgroundColor: const Color(0xFF3B5BDB),
+        child: Text(name.substring(0, 2).toUpperCase(),
+            style: const TextStyle(
+                fontWeight: FontWeight.bold, color: Colors.white)),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.bold)),
+          const Text('Index',
+              style: TextStyle(color: Colors.grey, fontSize: 13)),
+        ]),
+      ),
+      if (q == null)
+        const SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2))
+      else
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(q.price.toStringAsFixed(2),
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.bold)),
+          Text(
+              '${up ? '+' : ''}${q.change.toStringAsFixed(2)}  '
+              '${up ? '+' : ''}${q.pct.toStringAsFixed(2)}%',
+              style: TextStyle(color: col, fontSize: 13)),
+        ]),
+    ]),
+  );
+}
 Widget watchSection(String title, List<Widget> children) => ExpansionTile(
       key: PageStorageKey<String>(title),
       initiallyExpanded: true,
@@ -267,6 +310,7 @@ class _WatchViewState extends State<WatchView> {
   void initState() {
     super.initState();
     if (!wstore.loaded) wstore.load();
+    india.start();
   }
 
   Future<void> newList() async {
@@ -343,7 +387,7 @@ class _WatchViewState extends State<WatchView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([store, wstore]),
+        listenable: Listenable.merge([store, wstore, india]),
         builder: (context, _) {
           final syms = wstore.current;
           final crypto = [
@@ -363,9 +407,8 @@ class _WatchViewState extends State<WatchView> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: emptyNote(
                           'Ye list khaali hai. Upar search se coin jodo.')),
-                if (isDefault)
-                  watchSection(
-                      'Indices', [emptyNote('Nifty 50, Sensex: jald aayega')]),
+                  if (isDefault)
+      watchSection('Indices', [for (final s in indianIndices.keys) indexRow(s)]),
                 if (isDefault)
                   watchSection(
                       'Stocks', [emptyNote('Indian stocks: jald aayega')]),
