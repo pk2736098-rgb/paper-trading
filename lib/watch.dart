@@ -109,6 +109,70 @@ class WatchStore extends ChangeNotifier {
 
 final wstore = WatchStore();
 
+// ---------- 3D (ubhre hue) box ----------
+
+BoxDecoration raised({double r = 14, List<Color>? colors}) => BoxDecoration(
+      borderRadius: BorderRadius.circular(r),
+      gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors ?? const [Color(0xFF252E4A), Color(0xFF121726)]),
+      border: Border.all(color: const Color(0x33FFFFFF), width: 0.8),
+      boxShadow: const [
+        BoxShadow(
+            color: Color(0xCC000000), blurRadius: 14, offset: Offset(5, 7)),
+        BoxShadow(
+            color: Color(0x16FFFFFF), blurRadius: 8, offset: Offset(-3, -3)),
+      ],
+    );
+
+Widget box({
+  required Widget child,
+  VoidCallback? onTap,
+  VoidCallback? onLongPress,
+  double r = 14,
+  EdgeInsets pad = const EdgeInsets.all(14),
+  List<Color>? colors,
+  EdgeInsets margin = const EdgeInsets.only(bottom: 14, right: 6),
+}) =>
+    Container(
+      margin: margin,
+      decoration: raised(r: r, colors: colors),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(r),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: Padding(padding: pad, child: child),
+        ),
+      ),
+    );
+
+Widget pill(String label,
+        {bool selected = false,
+        IconData? icon,
+        VoidCallback? onTap,
+        VoidCallback? onLongPress}) =>
+    box(
+      r: 22,
+      pad: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      margin: const EdgeInsets.only(right: 12, bottom: 12),
+      colors:
+          selected ? const [Color(0xFF5B93FF), Color(0xFF2B4FB8)] : null,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          Icon(icon, size: 18, color: Colors.white),
+          const SizedBox(width: 8),
+        ],
+        Text(label,
+            style: const TextStyle(
+                fontWeight: FontWeight.w600, color: Colors.white)),
+      ]),
+    );
+
 Widget coinIcon(String s, double r) {
   final base = name(s).toLowerCase();
   final short = name(s).length > 3 ? name(s).substring(0, 3) : name(s);
@@ -136,7 +200,7 @@ Widget watchRow(BuildContext context, String s) {
   final p = store.price[s] ?? 0;
   final c = store.change[s] ?? 0;
   final diff = p - p / (1 + c / 100);
-  return InkWell(
+  return box(
     onTap: () => Navigator.push(
         context, MaterialPageRoute(builder: (_) => TradePage(s))),
     onLongPress: () {
@@ -144,29 +208,32 @@ Widget watchRow(BuildContext context, String s) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('${name(s)} list se hata diya')));
     },
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(children: [
-        coinIcon(s, 22),
-        const SizedBox(width: 12),
-        Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-              Text(s,
-                  style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w600)),
-              Text(descriptions[s] ?? '',
-                  style: const TextStyle(color: Colors.grey, fontSize: 13)),
-            ])),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(priceText(p), style: const TextStyle(fontSize: 17)),
-          Text(
-              '${diff >= 0 ? '+' : ''}${priceText(diff)}   ${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%',
-              style: TextStyle(color: tone(c), fontSize: 13)),
+    child: Row(children: [
+      Container(
+        decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: [
+          BoxShadow(
+              color: Color(0xAA000000), blurRadius: 8, offset: Offset(2, 4)),
         ]),
+        child: coinIcon(s, 22),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Text(s,
+                style:
+                    const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(descriptions[s] ?? '',
+                style: const TextStyle(color: Colors.grey, fontSize: 13)),
+          ])),
+      Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        Text(priceText(p), style: const TextStyle(fontSize: 17)),
+        Text(
+            '${diff >= 0 ? '+' : ''}${priceText(diff)}   ${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%',
+            style: TextStyle(color: tone(c), fontSize: 13)),
       ]),
-    ),
+    ]),
   );
 }
 
@@ -247,40 +314,30 @@ class _WatchViewState extends State<WatchView> {
     if (ok == true) wstore.removeList(n);
   }
 
-  Widget searchBar() => InkWell(
-        onTap: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const SearchPage())),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-              color: card, borderRadius: BorderRadius.circular(12)),
-          child: const Row(children: [
-            Icon(Icons.search, color: Colors.grey),
-            SizedBox(width: 10),
-            Text('Symbol search karo', style: TextStyle(color: Colors.grey)),
-          ]),
-        ),
+  Widget searchBar() => box(
+        r: 16,
+        pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        margin: const EdgeInsets.only(top: 4, bottom: 16, right: 6),
+        onTap: () => Navigator.push(
+            context, MaterialPageRoute(builder: (_) => const SearchPage())),
+        child: const Row(children: [
+          Icon(Icons.search, color: Colors.grey),
+          SizedBox(width: 10),
+          Text('Symbol search karo', style: TextStyle(color: Colors.grey)),
+        ]),
       );
 
   Widget chips() => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(top: 2, left: 2, right: 12),
         child: Row(children: [
           for (final n in wstore.lists.keys)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: GestureDetector(
-                onLongPress: () => confirmDelete(n),
-                child: ChoiceChip(
-                  label: Text(n),
-                  selected: n == wstore.active,
-                  onSelected: (_) => wstore.select(n),
-                ),
-              ),
-            ),
-          ActionChip(
-              avatar: const Icon(Icons.add, size: 18),
-              label: const Text('Add list'),
-              onPressed: newList),
+            pill(n,
+                selected: n == wstore.active,
+                icon: n == wstore.active ? Icons.check : null,
+                onTap: () => wstore.select(n),
+                onLongPress: () => confirmDelete(n)),
+          pill('Add list', icon: Icons.add, onTap: newList),
         ]),
       );
 
@@ -299,9 +356,8 @@ class _WatchViewState extends State<WatchView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 searchBar(),
-                const SizedBox(height: 12),
                 chips(),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 if (syms.isEmpty)
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
@@ -363,27 +419,39 @@ class _SearchState extends State<SearchPage> {
                     (descriptions[s] ?? '').toLowerCase().contains(q))
                   s
             ];
-            return ListView(children: [
+            return ListView(padding: const EdgeInsets.all(16), children: [
               if (res.isEmpty)
                 const Padding(
                     padding: EdgeInsets.all(24),
                     child: Text('Kuch nahi mila',
                         style: TextStyle(color: Colors.grey))),
               for (final s in res)
-                ListTile(
-                  leading: coinIcon(s, 20),
-                  title: Text(s),
-                  subtitle: Text(descriptions[s] ?? ''),
-                  trailing: IconButton(
-                    icon: Icon(
-                        wstore.has(s)
-                            ? Icons.check_circle
-                            : Icons.add_circle_outline,
-                        color: wstore.has(s) ? green : Colors.grey),
-                    onPressed: () => wstore.toggle(s),
-                  ),
+                box(
                   onTap: () => Navigator.push(context,
                       MaterialPageRoute(builder: (_) => TradePage(s))),
+                  child: Row(children: [
+                    coinIcon(s, 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(s,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w600)),
+                          Text(descriptions[s] ?? '',
+                              style: const TextStyle(
+                                  color: Colors.grey, fontSize: 13)),
+                        ])),
+                    IconButton(
+                      icon: Icon(
+                          wstore.has(s)
+                              ? Icons.check_circle
+                              : Icons.add_circle_outline,
+                          color: wstore.has(s) ? green : Colors.grey),
+                      onPressed: () => wstore.toggle(s),
+                    ),
+                  ]),
                 ),
             ]);
           },
