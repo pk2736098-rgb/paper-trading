@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'trade.dart';
-import 'india.dart';
 
 const descriptions = {
   'BTCUSDT': 'Bitcoin / TetherUS',
