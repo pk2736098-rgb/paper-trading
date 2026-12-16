@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'common.dart';
 import 'painters.dart';
 import 'trade.dart';
+import 'watch.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -211,7 +212,7 @@ class _HomeState extends State<Home> {
   List<Widget> watchlist() => [
         header('Watchlist'),
         const SizedBox(height: 8),
-        for (final s in coins) coinRow(s),
+  ...watchSections(context),
       ];
 
   List<Widget> tradeTab() => [
