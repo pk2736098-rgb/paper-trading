@@ -45,7 +45,6 @@ class _HomeState extends State<Home> {
       context,
       MaterialPageRoute(
           builder: (_) => isYahoo(s) ? FullChartPage(s) : TradePage(s)));
-      context, MaterialPageRoute(builder: (_) => TradePage(s)));
 
   Widget stat(String label, String value, [Color? c]) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
