@@ -4,6 +4,7 @@ import 'painters.dart';
 import 'watch.dart';
 import 'market_data.dart';
 import 'fchart.dart';
+import 'tvchart.dart';
 
 class _Note {
   final String text;
