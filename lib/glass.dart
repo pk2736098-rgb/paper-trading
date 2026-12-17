@@ -246,7 +246,7 @@ const _navIcons = <IconData>[
   Icons.home_outlined,
   Icons.bookmark_border,
   Icons.show_chart,
-  Icons.swap_horiz,
+  Icons.storefront_outlined,
   Icons.work_outline,
   Icons.person_outline,
 ];
@@ -254,7 +254,7 @@ const _navLabels = [
   'Home',
   'Watchlist',
   'Chart',
-  'Trade',
+  'Market',
   'Portfolio',
   'Profile'
 ];
