@@ -4,6 +4,8 @@ import 'common.dart';
 import 'painters.dart';
 import 'trade.dart';
 import 'watch.dart';
+import 'glass.dart';
+import 'chart_tab.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -152,67 +154,44 @@ class _HomeState extends State<Home> {
             ),
           ]);
 
-  List<Widget> home() {
-    final pl = store.total - start;
-    final plPct = pl / start * 100;
-    return [
-      header('Portfolio'),
-      const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-            color: card,
-            border: Border.all(color: const Color(0xFF222838)),
-            borderRadius: BorderRadius.circular(18)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Total value', style: TextStyle(color: Colors.grey)),
-          Text(money(store.total),
-              style:
-                  const TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
-          Text(
-              '${pl < 0 ? '' : '+'}${money(pl)} (${plPct.toStringAsFixed(2)}%) total',
-              style: TextStyle(color: tone(pl))),
-          SizedBox(
-              height: 70,
-              width: double.infinity,
-              child: CustomPaint(painter: LinePainter(store.curve))),
-          const Divider(color: Color(0xFF222838)),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            stat('Cash', money(store.cash)),
-            stat('Margin used', money(store.invested)),
-            stat('Total P&L', money(pl), tone(pl)),
-          ]),
+  List<Widget> home() => [
+        header('Portfolio'),
+        const SizedBox(height: 14),
+        const PortfolioCard(),
+        const SizedBox(height: 16),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          for (final s in ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name(s),
+                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
+              Text((store.price[s] ?? 0).round().toString(),
+                  style: const TextStyle(fontSize: 16)),
+              Text('${(store.change[s] ?? 0).toStringAsFixed(2)}%',
+                  style: TextStyle(
+                      color: tone(store.change[s] ?? 0), fontSize: 12)),
+            ]),
         ]),
-      ),
-      const SizedBox(height: 16),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        for (final s in ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name(s),
-                style: const TextStyle(color: Colors.grey, fontSize: 12)),
-            Text((store.price[s] ?? 0).round().toString(),
-                style: const TextStyle(fontSize: 16)),
-            Text('${(store.change[s] ?? 0).toStringAsFixed(2)}%',
-                style: TextStyle(
-                    color: tone(store.change[s] ?? 0), fontSize: 12)),
-          ]),
-      ]),
-      title(store.online ? 'Watchlist (live)' : 'Watchlist (connecting...)'),
-      for (final s in coins.take(3)) coinRow(s),
-      title('Open position'),
-      if (store.pos.isEmpty)
-        const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text('Abhi koi position nahi. Trade tab se Long/Short lo.',
-                style: TextStyle(color: Colors.grey))),
-      for (final s in store.pos.keys) positionRow(s),
-    ];
-  }
+        title(store.online ? 'Watchlist (live)' : 'Watchlist (connecting...)'),
+        for (final s in coins.take(3)) coinRow(s),
+        title('Open position'),
+        if (store.pos.isEmpty)
+          const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Abhi koi position nahi. Trade tab se Long/Short lo.',
+                  style: TextStyle(color: Colors.grey))),
+        for (final s in store.pos.keys) positionRow(s),
+      ];
 
   List<Widget> watchlist() => [
         header('Watchlist'),
         const SizedBox(height: 8),
-  ...watchSections(context),
+        ...watchSections(context),
+      ];
+
+  List<Widget> chartTab() => [
+        header('Chart'),
+        const SizedBox(height: 12),
+        const ChartTab(),
       ];
 
   List<Widget> tradeTab() => [
@@ -265,32 +244,15 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [home, watchlist, tradeTab, portfolio, profile];
+    final pages = [home, watchlist, chartTab, tradeTab, portfolio, profile];
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => Scaffold(
         body: SafeArea(
             child: ListView(
                 padding: const EdgeInsets.all(16), children: pages[tab]())),
-        bottomNavigationBar: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          backgroundColor: bg,
-          selectedItemColor: blue,
-          unselectedItemColor: Colors.grey,
-          currentIndex: tab,
-          onTap: (i) => setState(() => tab = i),
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Home'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.bookmark_border), label: 'Watchlist'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.swap_horiz), label: 'Trade'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.work_outline), label: 'Portfolio'),
-            BottomNavigationBarItem(
-                icon: Icon(Icons.person_outline), label: 'Profile'),
-          ],
-        ),
+        bottomNavigationBar:
+            GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
       ),
     );
   }
