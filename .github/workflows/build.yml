@@ -13,10 +13,29 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: gradle-
       - run: flutter create . --platforms=android --project-name paper_trading
       - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
-      - run: flutter build apk --release
+      - name: Check code errors
+        run: |
+          flutter analyze --no-pub > analyze.txt 2>&1 || true
+          grep " error " analyze.txt | head -25 | while IFS= read -r line; do echo "::error::$line"; done
+          if grep -q " error " analyze.txt; then exit 1; fi
+      - name: Build APK with retry
+        run: |
+          for i in 1 2 3 4; do
+            flutter build apk --release && exit 0
+            echo "Build failed, waiting before retry $i"
+            sleep $((i * 60))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: paper-trading-apk
