@@ -7,6 +7,7 @@ import 'common.dart';
 import 'painters.dart';
 import 'trade.dart';
 import 'fchart.dart';
+import 'tvchart.dart';
 
 class ChartTab extends StatefulWidget {
   const ChartTab({super.key});
