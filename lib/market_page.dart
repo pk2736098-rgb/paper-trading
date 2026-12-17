@@ -312,7 +312,7 @@ class _MarketPageState extends State<MarketPage> {
       pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       margin: const EdgeInsets.only(bottom: 12, right: 4),
       onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => FullChartPage(i.sym))),
+          context, MaterialPageRoute(builder: (_) => TvChartPage(i.sym))),
       child: Row(children: [
         _leading(i),
         const SizedBox(width: 10),
