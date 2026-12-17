@@ -61,7 +61,7 @@ class _ChartTabState extends State<ChartTab> {
   }
 
   void openFull() => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => FullChartPage(sym)));
+      context, MaterialPageRoute(builder: (_) => TvChartPage(sym)));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
