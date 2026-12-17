@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'common.dart';
 import 'painters.dart';
 import 'trade.dart';
+import 'fchart.dart';
 
 class ChartTab extends StatefulWidget {
   const ChartTab({super.key});
@@ -58,6 +59,9 @@ class _ChartTabState extends State<ChartTab> {
           max(0.0, candles.length - visible));
     });
   }
+
+  void openFull() => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => FullChartPage(sym)));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -120,23 +124,28 @@ class _ChartTabState extends State<ChartTab> {
                   onScaleStart: (_) => startVisible = visible,
                   onScaleUpdate: onScale,
                   child: SizedBox(
-                      height: 380,
+                      height: 340,
                       width: double.infinity,
                       child: CustomPaint(
                           painter: ChartPainter(
                               candles, visible, offset, position, p))),
                 ),
-                const Text('Do ungli se zoom, ungli ghumakar peeche dekho',
-                    style: TextStyle(color: Colors.grey, fontSize: 12)),
                 const SizedBox(height: 12),
                 SizedBox(
                     width: double.infinity,
-                    child: FilledButton(
+                    child: FilledButton.icon(
+                        onPressed: openFull,
+                        icon: const Icon(Icons.fullscreen),
+                        label: const Text('Full screen chart (tools + trade)'))),
+                const SizedBox(height: 8),
+                SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
                         onPressed: () => Navigator.push(
                             context,
                             MaterialPageRoute(
                                 builder: (_) => TradePage(sym))),
-                        child: Text('${name(sym)} trade karo'))),
+                        child: Text('${name(sym)} simple trade page'))),
               ]);
         },
       );
