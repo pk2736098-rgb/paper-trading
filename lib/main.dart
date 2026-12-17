@@ -6,6 +6,9 @@ import 'trade.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'chart_tab.dart';
+import 'market_page.dart';
+import 'market_data.dart';
+import 'fchart.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -38,7 +41,10 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-  void openTrade(String s) => Navigator.push(
+    void openTrade(String s) => Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => isYahoo(s) ? FullChartPage(s) : TradePage(s)));
       context, MaterialPageRoute(builder: (_) => TradePage(s)));
 
   Widget stat(String label, String value, [Color? c]) =>
@@ -248,9 +254,12 @@ class _HomeState extends State<Home> {
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => Scaffold(
-        body: SafeArea(
-            child: ListView(
-                padding: const EdgeInsets.all(16), children: pages[tab]())),
+                body: SafeArea(
+            child: tab == 3
+                ? const MarketPage()
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: pages[tab]())),
         bottomNavigationBar:
             GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
       ),
