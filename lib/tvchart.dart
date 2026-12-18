@@ -35,18 +35,22 @@ String tvSymbol(String s) {
   return s;
 }
 
-String _html(String tv) => '''<!DOCTYPE html>
+String _html(String tv, double scale) => '''<!DOCTYPE html>
 <html><head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-html,body{margin:0;height:100%;background:#0e1015;}
-.tradingview-widget-container{height:100%;width:100%;}
-a{color:#8a93a8;font-size:10px;text-decoration:none;}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0e1015;position:fixed;top:0;left:0;}
+#wrap{position:absolute;top:0;left:0;width:100vw;height:100vh;transform-origin:0 0;}
+.tradingview-widget-container{width:100%;height:100%;}
+#w{width:100%;height:calc(100% - 16px);}
+#cp{height:16px;line-height:16px;text-align:center;font:10px sans-serif;}
+#cp a{color:#8a93a8;text-decoration:none;}
 </style></head>
 <body>
+<div id="wrap">
 <div class="tradingview-widget-container">
-<div class="tradingview-widget-container__widget" style="height:calc(100% - 18px);width:100%"></div>
-<div style="height:18px;text-align:center"><a href="https://www.tradingview.com/" target="_blank">Chart by TradingView</a></div>
+<div id="w" class="tradingview-widget-container__widget"></div>
+<div id="cp"><a href="https://www.tradingview.com/" target="_blank">Chart by TradingView</a></div>
 <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
 {
   "autosize": true,
@@ -66,6 +70,16 @@ a{color:#8a93a8;font-size:10px;text-decoration:none;}
 }
 </script>
 </div>
+</div>
+<script>
+function setScale(s){
+  var c=document.getElementById('wrap');
+  c.style.width=(100/s)+'vw';
+  c.style.height=(100/s)+'vh';
+  c.style.transform='scale('+s+')';
+}
+setScale($scale);
+</script>
 </body></html>''';
 
 class TvChartPage extends StatefulWidget {
@@ -79,6 +93,7 @@ class _TvChartState extends State<TvChartPage> {
   late String sym;
   late final WebViewController ctl;
   bool landscape = true;
+  double scale = 0.8;
   Timer? timer;
 
   @override
@@ -89,7 +104,7 @@ class _TvChartState extends State<TvChartPage> {
     ctl = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0E1015))
-      ..loadHtmlString(_html(tvSymbol(sym)),
+      ..loadHtmlString(_html(tvSymbol(sym), scale),
           baseUrl: 'https://www.tradingview.com');
     _poll();
     timer = Timer.periodic(const Duration(seconds: 15), (_) => _poll());
@@ -114,6 +129,17 @@ class _TvChartState extends State<TvChartPage> {
     if (isYahoo(sym)) await yahooKlines(sym, '5m');
   }
 
+  Future<void> _applyScale() async {
+    try {
+      await ctl.runJavaScript('setScale($scale)');
+    } catch (_) {}
+  }
+
+  void _zoom(double d) {
+    setState(() => scale = cl(scale + d, 0.5, 1.3));
+    _applyScale();
+  }
+
   void _snack(String m) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
@@ -121,8 +147,10 @@ class _TvChartState extends State<TvChartPage> {
 
   void _rotate() {
     landscape = !landscape;
+    scale = landscape ? 0.8 : 1.0;
     _lock();
     setState(() {});
+    Future.delayed(const Duration(milliseconds: 500), _applyScale);
   }
 
   Future<void> _ownChart() async {
@@ -140,7 +168,8 @@ class _TvChartState extends State<TvChartPage> {
       context: context,
       builder: (dc) => StatefulBuilder(
         builder: (dc, setD) => AlertDialog(
-          title: Text('${long ? 'BUY / LONG' : 'SELL / SHORT'}  ${quoteLabel(sym)}'),
+          title: Text(
+              '${long ? 'BUY / LONG' : 'SELL / SHORT'}  ${quoteLabel(sym)}'),
           content: SingleChildScrollView(
             child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -209,83 +238,144 @@ class _TvChartState extends State<TvChartPage> {
         child: FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: c,
-                minimumSize: const Size(60, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 12)),
+                minimumSize: const Size(64, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 14)),
             onPressed: () => _tradeDialog(long),
             child: Text(label)),
       );
 
-  Widget _top(double p, double c) => Container(
-        height: 46,
+  Widget _kv(String k, String v, Color c) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('$k ',
+                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+            Text(v,
+                style: TextStyle(
+                    color: c, fontSize: 13, fontWeight: FontWeight.bold)),
+          ]);
+
+  void _posSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF151A24),
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ListenableBuilder(
+              listenable: store,
+              builder: (c, _) {
+                final p = store.pos[sym];
+                if (p == null) return const Text('Position band ho gayi');
+                final g = store.pnl(sym);
+                return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${p.qty > 0 ? 'LONG' : 'SHORT'} ${p.lev}x',
+                          style: TextStyle(
+                              color: p.qty > 0 ? green : red,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 18, runSpacing: 8, children: [
+                        _kv('P&L', money(g), tone(g)),
+                        _kv('Entry', priceText(p.entry), gold),
+                        _kv('Size', p.qty.abs().toStringAsFixed(4), Colors.white),
+                        _kv('Margin', money(p.margin), Colors.white),
+                        if (p.sl != null) _kv('SL', priceText(p.sl!), red),
+                        if (p.tp != null) _kv('TP', priceText(p.tp!), green),
+                        _kv('LIQ', priceText(store.liq(sym)), Colors.orange),
+                      ]),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                              onPressed: () {
+                                _snack(store.closePosition(sym));
+                                Navigator.pop(c);
+                              },
+                              child: const Text('Close position'))),
+                    ]);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _posChip(Pos p) {
+    final g = store.pnl(sym);
+    return GestureDetector(
+      onTap: _posSheet,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+            color: const Color(0xFF1B2130),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0x33FFFFFF))),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('${p.qty > 0 ? 'LONG' : 'SHORT'} ${p.lev}x',
+              style: TextStyle(
+                  color: p.qty > 0 ? green : red,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(width: 6),
+          Text(money(g),
+              style: TextStyle(
+                  color: tone(g), fontSize: 12, fontWeight: FontWeight.bold)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _bottom(double p, double c, Pos? pos) => Container(
+        height: 50,
         color: const Color(0xFF12151C),
         child: Row(children: [
-          IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () => Navigator.pop(context)),
           Expanded(
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
+                IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.pop(context)),
                 Text(quoteLabel(sym),
                     style: const TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Text(p == 0 ? '--' : fmtPrice(sym, p),
                     style: TextStyle(
                         color: tone(c), fontWeight: FontWeight.bold)),
                 Text('  ${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%',
                     style: TextStyle(color: tone(c), fontSize: 12)),
+                if (pos != null) _posChip(pos),
+                IconButton(
+                    tooltip: 'Chart chhota (zyada tools dikhein)',
+                    icon: const Icon(Icons.zoom_out),
+                    onPressed: () => _zoom(-0.1)),
+                Text('${(scale * 100).round()}%',
+                    style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                IconButton(
+                    tooltip: 'Chart bada',
+                    icon: const Icon(Icons.zoom_in),
+                    onPressed: () => _zoom(0.1)),
+                IconButton(
+                    tooltip: 'Apna chart (entry/SL/TP lines)',
+                    icon: const Icon(Icons.show_chart),
+                    onPressed: _ownChart),
+                IconButton(
+                    icon: const Icon(Icons.screen_rotation),
+                    onPressed: _rotate),
               ]),
             ),
           ),
-          IconButton(
-              tooltip: 'Apna chart (entry/SL/TP lines)',
-              icon: const Icon(Icons.show_chart),
-              onPressed: _ownChart),
-          IconButton(
-              icon: const Icon(Icons.screen_rotation), onPressed: _rotate),
           _btn('SELL', false, red),
           _btn('BUY', true, green),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
         ]),
       );
-
-  Widget _kv(String k, String v, Color c) => Padding(
-        padding: const EdgeInsets.only(right: 14),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$k ', style: const TextStyle(color: Colors.grey, fontSize: 11)),
-          Text(v,
-              style: TextStyle(
-                  color: c, fontSize: 12, fontWeight: FontWeight.bold)),
-        ]),
-      );
-
-  Widget _posBar(Pos p) {
-    final g = store.pnl(sym);
-    return Container(
-      height: 34,
-      color: const Color(0xFF151A24),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          Text('${p.qty > 0 ? 'LONG' : 'SHORT'} ${p.lev}x',
-              style: TextStyle(
-                  color: p.qty > 0 ? green : red,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12)),
-          const SizedBox(width: 12),
-          _kv('P&L', money(g), tone(g)),
-          _kv('Entry', priceText(p.entry), gold),
-          if (p.sl != null) _kv('SL', priceText(p.sl!), red),
-          if (p.tp != null) _kv('TP', priceText(p.tp!), green),
-          _kv('LIQ', priceText(store.liq(sym)), Colors.orange),
-          TextButton(
-              onPressed: () => _snack(store.closePosition(sym)),
-              child: const Text('Close', style: TextStyle(fontSize: 12))),
-        ]),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -298,9 +388,8 @@ class _TvChartState extends State<TvChartPage> {
               final chg = store.change[sym] ?? 0.0;
               final pos = store.pos[sym];
               return Column(children: [
-                _top(live, chg),
-                if (pos != null) _posBar(pos),
                 Expanded(child: WebViewWidget(controller: ctl)),
+                _bottom(live, chg, pos),
               ]);
             },
           ),
