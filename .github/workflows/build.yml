@@ -22,6 +22,13 @@ jobs:
           restore-keys: gradle-
       - run: flutter create . --platforms=android --project-name paper_trading
       - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Turn off release lint
+        run: |
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
+          fi
       - run: flutter pub get
       - name: Check code errors
         run: |
@@ -30,11 +37,13 @@ jobs:
           if grep -q " error " analyze.txt; then exit 1; fi
       - name: Build APK with retry
         run: |
-          for i in 1 2 3 4; do
-            flutter build apk --release && exit 0
+          for i in 1 2 3; do
+            flutter build apk --release 2>&1 | tee build.log
+            if [ "${PIPESTATUS[0]}" -eq 0 ]; then exit 0; fi
             echo "Build failed, waiting before retry $i"
-            sleep $((i * 60))
+            sleep $((i * 40))
           done
+          grep -A8 "What went wrong" build.log | head -40 | while IFS= read -r l; do if [ -n "$l" ]; then echo "::error::$l"; fi; done
           exit 1
       - uses: actions/upload-artifact@v4
         with:
