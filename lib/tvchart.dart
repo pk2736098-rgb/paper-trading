@@ -6,31 +6,14 @@ import 'common.dart';
 import 'market_data.dart';
 import 'fchart.dart';
 
+// NSE/BSE ka data TradingView ke free widget me nahi milta, isliye apna chart
+bool ownChartFor(String s) => isYahoo(s) && !s.endsWith('=X');
+
 String tvSymbol(String s) {
   if (!isYahoo(s)) return 'BINANCE:$s';
-  const idx = {
-    '^NSEI': 'NSE:NIFTY',
-    '^NSEBANK': 'NSE:BANKNIFTY',
-    '^BSESN': 'BSE:SENSEX',
-    '^CNXIT': 'NSE:CNXIT',
-    '^CNXAUTO': 'NSE:CNXAUTO',
-    '^CNXPHARMA': 'NSE:CNXPHARMA',
-    '^CNXFMCG': 'NSE:CNXFMCG',
-    '^CNXMETAL': 'NSE:CNXMETAL',
-    '^INDIAVIX': 'NSE:INDIAVIX',
-  };
-  final m = idx[s];
-  if (m != null) return m;
   if (s.endsWith('=X')) {
     final p = s.substring(0, s.length - 2);
     return p.contains('INR') ? 'FX_IDC:$p' : 'FX:$p';
-  }
-  if (s.endsWith('.NS')) {
-    final t = s
-        .substring(0, s.length - 3)
-        .replaceAll('&', '_')
-        .replaceAll('-', '_');
-    return 'NSE:$t';
   }
   return s;
 }
@@ -39,18 +22,17 @@ String _html(String tv, double scale) => '''<!DOCTYPE html>
 <html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0e1015;position:fixed;top:0;left:0;}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0e1015;position:fixed;top:0;left:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
 #wrap{position:absolute;top:0;left:0;width:100vw;height:100vh;transform-origin:0 0;}
 .tradingview-widget-container{width:100%;height:100%;}
 #w{width:100%;height:calc(100% - 16px);}
-#cp{height:16px;line-height:16px;text-align:center;font:10px sans-serif;}
-#cp a{color:#8a93a8;text-decoration:none;}
+#cp{height:16px;line-height:16px;text-align:center;font:10px sans-serif;color:#8a93a8;}
 </style></head>
 <body>
 <div id="wrap">
 <div class="tradingview-widget-container">
 <div id="w" class="tradingview-widget-container__widget"></div>
-<div id="cp"><a href="https://www.tradingview.com/" target="_blank">Chart by TradingView</a></div>
+<div id="cp">Chart by TradingView</div>
 <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
 {
   "autosize": true,
@@ -91,7 +73,9 @@ class TvChartPage extends StatefulWidget {
 
 class _TvChartState extends State<TvChartPage> {
   late String sym;
-  late final WebViewController ctl;
+  WebViewController? ctl;
+  Widget? web;
+  bool redirect = false;
   bool landscape = true;
   double scale = 0.8;
   Timer? timer;
@@ -100,21 +84,47 @@ class _TvChartState extends State<TvChartPage> {
   void initState() {
     super.initState();
     sym = widget.symbol;
+    if (ownChartFor(sym)) {
+      redirect = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushReplacement(context,
+            MaterialPageRoute(builder: (_) => FullChartPage(sym)));
+      });
+      return;
+    }
     _lock();
-    ctl = WebViewController()
+    final c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0E1015))
+      ..setNavigationDelegate(NavigationDelegate(onNavigationRequest: _nav))
       ..loadHtmlString(_html(tvSymbol(sym), scale),
           baseUrl: 'https://www.tradingview.com');
+    ctl = c;
+    web = WebViewWidget(controller: c);
     _poll();
     timer = Timer.periodic(const Duration(seconds: 15), (_) => _poll());
+  }
+
+  // TradingView ki website app ke andar kholne se roko (login / ad popup aate hain)
+  NavigationDecision _nav(NavigationRequest r) {
+    if (!r.isMainFrame) return NavigationDecision.navigate;
+    final u = r.url;
+    if (u.startsWith('data:') ||
+        u.startsWith('about:') ||
+        u == 'https://www.tradingview.com') {
+      return NavigationDecision.navigate;
+    }
+    return NavigationDecision.prevent;
   }
 
   @override
   void dispose() {
     timer?.cancel();
-    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (!redirect) {
+      SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     super.dispose();
   }
 
@@ -131,7 +141,7 @@ class _TvChartState extends State<TvChartPage> {
 
   Future<void> _applyScale() async {
     try {
-      await ctl.runJavaScript('setScale($scale)');
+      await ctl?.runJavaScript('setScale($scale)');
     } catch (_) {}
   }
 
@@ -281,7 +291,8 @@ class _TvChartState extends State<TvChartPage> {
                       Wrap(spacing: 18, runSpacing: 8, children: [
                         _kv('P&L', money(g), tone(g)),
                         _kv('Entry', priceText(p.entry), gold),
-                        _kv('Size', p.qty.abs().toStringAsFixed(4), Colors.white),
+                        _kv('Size', p.qty.abs().toStringAsFixed(4),
+                            Colors.white),
                         _kv('Margin', money(p.margin), Colors.white),
                         if (p.sl != null) _kv('SL', priceText(p.sl!), red),
                         if (p.tp != null) _kv('TP', priceText(p.tp!), green),
@@ -378,21 +389,29 @@ class _TvChartState extends State<TvChartPage> {
       );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF0E1015),
-        body: SafeArea(
-          child: ListenableBuilder(
-            listenable: store,
-            builder: (context, _) {
-              final live = store.price[sym] ?? 0.0;
-              final chg = store.change[sym] ?? 0.0;
-              final pos = store.pos[sym];
-              return Column(children: [
-                Expanded(child: WebViewWidget(controller: ctl)),
-                _bottom(live, chg, pos),
-              ]);
-            },
-          ),
+  Widget build(BuildContext context) {
+    if (redirect) {
+      return const Scaffold(backgroundColor: Color(0xFF0E1015));
+    }
+    return Scaffold(
+      backgroundColor: const Color(0xFF0E1015),
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListenableBuilder(
+          listenable: store,
+          builder: (context, _) {
+            final live = store.price[sym] ?? 0.0;
+            final chg = store.change[sym] ?? 0.0;
+            final pos = store.pos[sym];
+            return Column(children: [
+              Expanded(child: web!),
+              _bottom(live, chg, pos),
+            ]);
+          },
         ),
-      );
+      ),
+    );
+  }
 }
