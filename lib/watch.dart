@@ -2,47 +2,38 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
-import 'trade.dart';
+import 'market_data.dart';
+import 'logos.dart';
+import 'tvchart.dart';
 
-const descriptions = {
-  'BTCUSDT': 'Bitcoin / TetherUS',
-  'ETHUSDT': 'Ethereum / TetherUS',
-  'SOLUSDT': 'Solana / TetherUS',
-  'BNBUSDT': 'BNB / TetherUS',
-  'DOGEUSDT': 'Dogecoin / TetherUS',
-  'XRPUSDT': 'XRP / TetherUS',
-  'ADAUSDT': 'Cardano / TetherUS',
-  'PAXGUSDT': 'Gold token (1 PAXG = 1 oz)',
-  'LTCUSDT': 'Litecoin / TetherUS',
-  'AVAXUSDT': 'Avalanche / TetherUS',
-  'LINKUSDT': 'Chainlink / TetherUS',
-  'DOTUSDT': 'Polkadot / TetherUS',
-  'TRXUSDT': 'TRON / TetherUS',
-};
+export 'logos.dart';
 
-const iconColors = {
-  'BTCUSDT': 0xFFF7931A,
-  'ETHUSDT': 0xFF627EEA,
-  'SOLUSDT': 0xFF9945FF,
-  'BNBUSDT': 0xFFF3BA2F,
-  'DOGEUSDT': 0xFFC2A633,
-  'XRPUSDT': 0xFF3B4252,
-  'ADAUSDT': 0xFF0033AD,
-  'PAXGUSDT': 0xFFD4A017,
-  'LTCUSDT': 0xFFBFBBBB,
-  'AVAXUSDT': 0xFFE84142,
-  'LINKUSDT': 0xFF2A5ADA,
-  'DOTUSDT': 0xFFE6007A,
-  'TRXUSDT': 0xFFEF0027,
-};
+const defaultWatch = <String>[
+  '^NSEI',
+  '^NSEBANK',
+  '^BSESN',
+  'RELIANCE.NS',
+  'TCS.NS',
+  'BTCUSDT',
+  'ETHUSDT',
+  'SOLUSDT',
+  'BNBUSDT',
+  'EURUSD=X',
+  'GBPUSD=X',
+  'USDINR=X',
+];
 
 class WatchStore extends ChangeNotifier {
-  Map<String, List<String>> lists = {'Watchlist': coins.take(8).toList()};
+  Map<String, List<String>> lists = {
+    'Watchlist': List<String>.from(defaultWatch)
+  };
   String active = 'Watchlist';
   bool loaded = false;
 
   List<String> get current => lists[active] ?? <String>[];
   bool has(String s) => current.contains(s);
+
+  void _focus() => market.focus(List<String>.from(current));
 
   Future<void> load() async {
     loaded = true;
@@ -60,6 +51,7 @@ class WatchStore extends ChangeNotifier {
         }
       } catch (_) {}
     }
+    _focus();
     notifyListeners();
   }
 
@@ -72,6 +64,7 @@ class WatchStore extends ChangeNotifier {
   void select(String n) {
     active = n;
     save();
+    _focus();
     notifyListeners();
   }
 
@@ -84,6 +77,7 @@ class WatchStore extends ChangeNotifier {
       l.add(s);
     }
     save();
+    _focus();
     notifyListeners();
   }
 
@@ -103,6 +97,7 @@ class WatchStore extends ChangeNotifier {
     lists.remove(n);
     if (active == n) active = lists.keys.first;
     save();
+    _focus();
     notifyListeners();
   }
 }
@@ -173,40 +168,19 @@ Widget pill(String label,
       ]),
     );
 
-Widget coinIcon(String s, double r) {
-  final base = name(s).toLowerCase();
-  final short = name(s).length > 3 ? name(s).substring(0, 3) : name(s);
-  final fallback = CircleAvatar(
-      radius: r,
-      backgroundColor: Color(iconColors[s] ?? 0xFF4F8CFF),
-      child: Text(short,
-          style: TextStyle(
-              fontSize: r * 0.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.white)));
-  return SizedBox(
-      width: r * 2,
-      height: r * 2,
-      child: ClipOval(
-          child: Image.network(
-        'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/$base.png',
-        fit: BoxFit.cover,
-        errorBuilder: (c, e, st) => fallback,
-        loadingBuilder: (c, child, p) => p == null ? child : fallback,
-      )));
-}
-
 Widget watchRow(BuildContext context, String s) {
-  final p = store.price[s] ?? 0;
-  final c = store.change[s] ?? 0;
+  final i = instOf(s);
+  final has = store.price.containsKey(s);
+  final p = store.price[s] ?? 0.0;
+  final c = store.change[s] ?? 0.0;
   final diff = p - p / (1 + c / 100);
   return box(
     onTap: () => Navigator.push(
-        context, MaterialPageRoute(builder: (_) => TradePage(s))),
+        context, MaterialPageRoute(builder: (_) => TvChartPage(s))),
     onLongPress: () {
       wstore.toggle(s);
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${name(s)} list se hata diya')));
+          SnackBar(content: Text('${i?.title ?? s} list se hata diya')));
     },
     child: Row(children: [
       Container(
@@ -214,23 +188,30 @@ Widget watchRow(BuildContext context, String s) {
           BoxShadow(
               color: Color(0xAA000000), blurRadius: 8, offset: Offset(2, 4)),
         ]),
-        child: coinIcon(s, 22),
+        child: symLogo(s, 22),
       ),
       const SizedBox(width: 12),
       Expanded(
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Text(s,
+            Text(i?.title ?? s,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style:
                     const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-            Text(descriptions[s] ?? '',
+            Text(i?.sub ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.grey, fontSize: 13)),
           ])),
       Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text(priceText(p), style: const TextStyle(fontSize: 17)),
+        Text(has ? fmtPrice(s, p) : '--',
+            style: const TextStyle(fontSize: 16)),
         Text(
-            '${diff >= 0 ? '+' : ''}${priceText(diff)}   ${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%',
+            has
+                ? '${diff >= 0 ? '+' : ''}${priceText(diff)}   ${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%'
+                : '',
             style: TextStyle(color: tone(c), fontSize: 13)),
       ]),
     ]),
@@ -256,6 +237,8 @@ Widget emptyNote(String t) => Padding(
 
 List<Widget> watchSections(BuildContext context) => [const WatchView()];
 
+const _groupOrder = ['Indices', 'ETF', 'Stocks', 'Forex', 'Crypto'];
+
 class WatchView extends StatefulWidget {
   const WatchView({super.key});
   @override
@@ -266,7 +249,12 @@ class _WatchViewState extends State<WatchView> {
   @override
   void initState() {
     super.initState();
-    if (!wstore.loaded) wstore.load();
+    market.start();
+    if (!wstore.loaded) {
+      wstore.load();
+    } else {
+      market.focus(List<String>.from(wstore.current));
+    }
   }
 
   Future<void> newList() async {
@@ -323,7 +311,8 @@ class _WatchViewState extends State<WatchView> {
         child: const Row(children: [
           Icon(Icons.search, color: Colors.grey),
           SizedBox(width: 10),
-          Text('Symbol search karo', style: TextStyle(color: Colors.grey)),
+          Text('Stock, crypto, forex search karo',
+              style: TextStyle(color: Colors.grey)),
         ]),
       );
 
@@ -343,15 +332,14 @@ class _WatchViewState extends State<WatchView> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([store, wstore]),
+        listenable: Listenable.merge([store, wstore, market]),
         builder: (context, _) {
           final syms = wstore.current;
-          final crypto = [
-            for (final s in syms)
-              if (s != 'PAXGUSDT') s
-          ];
-          final isDefault = wstore.active == 'Watchlist';
-          final hasGold = syms.contains('PAXGUSDT');
+          final byGroup = <String, List<String>>{};
+          for (final s in syms) {
+            final g = instOf(s)?.group ?? 'Crypto';
+            byGroup.putIfAbsent(g, () => <String>[]).add(s);
+          }
           return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -362,28 +350,15 @@ class _WatchViewState extends State<WatchView> {
                   Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: emptyNote(
-                          'Ye list khaali hai. Upar search se coin jodo.')),
-                if (isDefault)
-                  watchSection(
-                      'Indices', [emptyNote('Nifty 50, Sensex: jald aayega')]),
-                if (isDefault)
-                  watchSection(
-                      'Stocks', [emptyNote('Indian stocks: jald aayega')]),
-                if (hasGold || isDefault)
-                  watchSection('Futures', [
-                    if (hasGold) watchRow(context, 'PAXGUSDT'),
-                    if (isDefault) emptyNote('Silver, Oil: jald aayega'),
-                  ]),
-                if (isDefault)
-                  watchSection(
-                      'Forex', [emptyNote('USD/INR, EUR/USD: jald aayega')]),
-                if (crypto.isNotEmpty)
-                  watchSection('Crypto', [
-                    for (final s in crypto) watchRow(context, s),
-                  ]),
+                          'Ye list khaali hai. Upar search se kuch jodo.')),
+                for (final g in _groupOrder)
+                  if (byGroup.containsKey(g))
+                    watchSection(g, [
+                      for (final s in byGroup[g]!) watchRow(context, s),
+                    ]),
                 const SizedBox(height: 16),
                 const Text(
-                    'Coin ko der tak dabao: list se hatao. List ke naam ko der tak dabao: list hatao.',
+                    'Row ko der tak dabao: list se hatao. List ke naam ko der tak dabao: list hatao.',
                     style: TextStyle(color: Colors.grey, fontSize: 12)),
               ]);
         },
@@ -399,13 +374,21 @@ class SearchPage extends StatefulWidget {
 class _SearchState extends State<SearchPage> {
   String q = '';
 
+  bool _match(Inst i) {
+    if (q.isEmpty) return true;
+    final hay =
+        '${i.title} ${i.sub} ${i.sym} ${i.group} ${i.cat == 'in' ? 'india indian nse bse' : ''}'
+            .toLowerCase();
+    return hay.contains(q);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: TextField(
               autofocus: true,
               decoration: const InputDecoration(
-                  hintText: 'Symbol ya naam search karo',
+                  hintText: 'Naam ya symbol likho (reliance, eur, btc...)',
                   border: InputBorder.none),
               onChanged: (v) => setState(() => q = v.trim().toLowerCase())),
         ),
@@ -413,47 +396,54 @@ class _SearchState extends State<SearchPage> {
           listenable: Listenable.merge([store, wstore]),
           builder: (context, _) {
             final res = [
-              for (final s in coins)
-                if (q.isEmpty ||
-                    s.toLowerCase().contains(q) ||
-                    (descriptions[s] ?? '').toLowerCase().contains(q))
-                  s
+              for (final i in catalog)
+                if (_match(i)) i
             ];
-            return ListView(padding: const EdgeInsets.all(16), children: [
-              if (res.isEmpty)
-                const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('Kuch nahi mila',
-                        style: TextStyle(color: Colors.grey))),
-              for (final s in res)
-                box(
-                  onTap: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => TradePage(s))),
+            if (res.isEmpty) {
+              return const Center(
+                  child: Text('Kuch nahi mila',
+                      style: TextStyle(color: Colors.grey)));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: res.length,
+              itemBuilder: (c, k) {
+                final i = res[k];
+                return box(
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => TvChartPage(i.sym))),
                   child: Row(children: [
-                    coinIcon(s, 20),
+                    instLogo(i, 20),
                     const SizedBox(width: 12),
                     Expanded(
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          Text(s,
+                          Text(i.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   fontSize: 16, fontWeight: FontWeight.w600)),
-                          Text(descriptions[s] ?? '',
+                          Text('${i.group} · ${i.sub}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                   color: Colors.grey, fontSize: 13)),
                         ])),
                     IconButton(
                       icon: Icon(
-                          wstore.has(s)
+                          wstore.has(i.sym)
                               ? Icons.check_circle
                               : Icons.add_circle_outline,
-                          color: wstore.has(s) ? green : Colors.grey),
-                      onPressed: () => wstore.toggle(s),
+                          color: wstore.has(i.sym) ? green : Colors.grey),
+                      onPressed: () => wstore.toggle(i.sym),
                     ),
                   ]),
-                ),
-            ]);
+                );
+              },
+            );
           },
         ),
       );
