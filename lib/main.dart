@@ -2,13 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'painters.dart';
-import 'trade.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'chart_tab.dart';
 import 'market_page.dart';
-import 'market_data.dart';
-import 'fchart.dart';
+import 'tvchart.dart';
+import 'theme_mode.dart';
+import 'home_cards.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -32,6 +32,7 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     store.load();
+    loadTheme();
     timer = Timer.periodic(const Duration(seconds: 3), (_) => store.refresh());
   }
 
@@ -41,10 +42,8 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-    void openTrade(String s) => Navigator.push(
-      context,
-      MaterialPageRoute(
-          builder: (_) => isYahoo(s) ? FullChartPage(s) : TradePage(s)));
+  void openTrade(String s) => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => TvChartPage(s)));
 
   Widget stat(String label, String value, [Color? c]) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -57,45 +56,6 @@ class _HomeState extends State<Home> {
       padding: const EdgeInsets.only(top: 22, bottom: 6),
       child: Text(t,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)));
-
-  Widget coinRow(String s) {
-    final c = store.change[s] ?? 0;
-    return InkWell(
-      onTap: () => openTrade(s),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFF222838)))),
-        child: Row(children: [
-          Expanded(
-              flex: 3,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name(s), style: const TextStyle(fontSize: 16)),
-                    const Text('Crypto',
-                        style: TextStyle(color: Colors.grey, fontSize: 12)),
-                  ])),
-          Expanded(
-              flex: 3,
-              child: SizedBox(
-                  height: 32,
-                  child: CustomPaint(
-                      painter: LinePainter(store.spark[s] ?? const <double>[])))),
-          Expanded(
-              flex: 3,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(money(store.price[s] ?? 0),
-                        style: const TextStyle(fontSize: 16)),
-                    Text('${c.toStringAsFixed(2)}%',
-                        style: TextStyle(color: tone(c), fontSize: 13)),
-                  ])),
-        ]),
-      ),
-    );
-  }
 
   Widget positionRow(String s) {
     final p = store.pos[s]!;
@@ -146,43 +106,19 @@ class _HomeState extends State<Home> {
             Text(t,
                 style:
                     const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFF2C3550)),
-                  borderRadius: BorderRadius.circular(8)),
-              child: const Text('PAPER TRADING',
-                  style: TextStyle(
-                      color: Color(0xFF9DB4FF),
-                      fontSize: 11,
-                      letterSpacing: 1.5)),
-            ),
+            const ThemeButton(),
           ]);
 
   List<Widget> home() => [
         header('Portfolio'),
         const SizedBox(height: 14),
         const PortfolioCard(),
-        const SizedBox(height: 16),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (final s in ['BTCUSDT', 'ETHUSDT', 'SOLUSDT'])
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name(s),
-                  style: const TextStyle(color: Colors.grey, fontSize: 12)),
-              Text((store.price[s] ?? 0).round().toString(),
-                  style: const TextStyle(fontSize: 16)),
-              Text('${(store.change[s] ?? 0).toStringAsFixed(2)}%',
-                  style: TextStyle(
-                      color: tone(store.change[s] ?? 0), fontSize: 12)),
-            ]),
-        ]),
-        title(store.online ? 'Watchlist (live)' : 'Watchlist (connecting...)'),
-        for (final s in coins.take(3)) coinRow(s),
+        const HomeSections(),
         title('Open position'),
         if (store.pos.isEmpty)
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Abhi koi position nahi. Trade tab se Long/Short lo.',
+              child: Text('Abhi koi position nahi. Market se Long/Short lo.',
                   style: TextStyle(color: Colors.grey))),
         for (final s in store.pos.keys) positionRow(s),
       ];
@@ -199,11 +135,7 @@ class _HomeState extends State<Home> {
         const ChartTab(),
       ];
 
-  List<Widget> tradeTab() => [
-        header('Trade'),
-        title('Coin chuno'),
-        for (final s in coins) coinRow(s),
-      ];
+  List<Widget> tradeTab() => const <Widget>[];
 
   List<Widget> portfolio() {
     final pl = store.total - start;
@@ -237,7 +169,7 @@ class _HomeState extends State<Home> {
           child: const Text(
               'Shuruaati balance \$10,000 (nakli paisa).\n'
               'Crypto ke bhav Binance se live aate hain.\n'
-              'Long/Short, leverage, stop-loss aur target sab paper trading hai.\n'
+              'India aur Forex ke bhav Yahoo se aate hain.\n'
               'Account ka data sirf is phone me save rehta hai.'),
         ),
         const SizedBox(height: 24),
@@ -252,15 +184,17 @@ class _HomeState extends State<Home> {
     final pages = [home, watchlist, chartTab, tradeTab, portfolio, profile];
     return ListenableBuilder(
       listenable: store,
-      builder: (context, _) => Scaffold(
-                body: SafeArea(
-            child: tab == 3
-                ? const MarketPage()
-                : ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: pages[tab]())),
-        bottomNavigationBar:
-            GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
+      builder: (context, _) => ThemeShell(
+        child: Scaffold(
+          body: SafeArea(
+              child: tab == 3
+                  ? const MarketPage()
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: pages[tab]())),
+          bottomNavigationBar:
+              GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
+        ),
       ),
     );
   }
