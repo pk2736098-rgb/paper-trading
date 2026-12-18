@@ -315,7 +315,7 @@ class _MarketPageState extends State<MarketPage> {
       onTap: () => Navigator.push(
           context, MaterialPageRoute(builder: (_) => TvChartPage(i.sym))),
       child: Row(children: [
-        _leading(i),
+        instLogo(i, 20),
         const SizedBox(width: 10),
         Expanded(
             flex: 5,
