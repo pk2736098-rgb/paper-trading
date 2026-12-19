@@ -6,7 +6,6 @@ import 'watch.dart';
 import 'glass.dart';
 import 'chart_tab.dart';
 import 'market_page.dart';
-import 'tvchart.dart';
 import 'trade_perp.dart';
 import 'theme_mode.dart';
 import 'home_cards.dart';
