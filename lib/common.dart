@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'trade_log.dart';
 const coins = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT', 'ADAUSDT', 'PAXGUSDT', 'LTCUSDT', 'AVAXUSDT', 'LINKUSDT', 'DOTUSDT', 'TRXUSDT'];
 //const coins = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT', 'ADAUSDT', 'PAXGUSDT'];
 const host = 'data-api.binance.vision';
@@ -159,6 +160,7 @@ class Store extends ChangeNotifier {
     final profit = (pr - p.entry) * p.qty;
     final f = p.qty.abs() * pr * fee;
     cash += max(0.0, p.margin + profit - f);
+    tradeLog.close(s, p.qty > 0, p.qty.abs(), p.entry, pr, p.lev, p.margin, why, fee);
     pos.remove(s);
     history.insert(0, '$why: ${name(s)} ${money(profit)}');
     save();
@@ -191,6 +193,7 @@ class Store extends ChangeNotifier {
     cash -= cost;
     if (existing == null) {
       pos[s] = Pos(q * side, p, margin, lev, sl, tp);
+              tradeLog.markOpen(s);
     } else {
       final tq = existing.qty.abs() + q;
       existing.entry = (existing.entry * existing.qty.abs() + p * q) / tq;
