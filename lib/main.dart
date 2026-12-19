@@ -100,27 +100,55 @@ class _HomeState extends State<Home> {
     );
   }
 
+  Widget _themeBtn() => const SizedBox(
+      width: 36, height: 36, child: FittedBox(child: ThemeButton()));
+
   Widget header(String t) => Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(t,
                 style:
                     const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            const ThemeButton(),
+            _themeBtn(),
           ]);
 
+  Widget brandHeader() => Row(children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.workspace_premium,
+                    color: Color(0xFFE0B14A), size: 24),
+                const SizedBox(width: 6),
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (r) => const LinearGradient(colors: [
+                    Color(0xFFFFFFFF),
+                    Color(0xFFF7E1A1),
+                    Color(0xFFE0B14A),
+                  ]).createShader(r),
+                  child: const Text('Paper Trading Pro Max',
+                      style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: Colors.white)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _themeBtn(),
+      ]);
+
   List<Widget> home() => [
-        header('Portfolio'),
-        const SizedBox(height: 14),
+        brandHeader(),
+        const SizedBox(height: 6),
         const PortfolioCard(),
         const HomeSections(),
-        title('Open position'),
-        if (store.pos.isEmpty)
-          const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Abhi koi position nahi. Market se Long/Short lo.',
-                  style: TextStyle(color: Colors.grey))),
-        for (final s in store.pos.keys) positionRow(s),
       ];
 
   List<Widget> watchlist() => [
@@ -179,19 +207,35 @@ class _HomeState extends State<Home> {
             child: const Text('Reset account (der tak dabao)')),
       ];
 
+  Widget _body(List<List<Widget> Function()> pages) {
+    if (tab == 3) return const MarketPage();
+    if (tab == 0) {
+      return SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: home()),
+      );
+    }
+    return ListView(
+        padding: const EdgeInsets.all(16), children: pages[tab]());
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [home, watchlist, chartTab, tradeTab, portfolio, profile];
+    final pages = <List<Widget> Function()>[
+      home,
+      watchlist,
+      chartTab,
+      tradeTab,
+      portfolio,
+      profile,
+    ];
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => ThemeShell(
         child: Scaffold(
-          body: SafeArea(
-              child: tab == 3
-                  ? const MarketPage()
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: pages[tab]())),
+          body: SafeArea(child: _body(pages)),
           bottomNavigationBar:
               GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
         ),
