@@ -185,7 +185,8 @@ class PortfolioCard extends StatelessWidget {
                                               style: const TextStyle(
                                                   fontSize: 32,
                                                   fontWeight: FontWeight.w800,
-                                                  color: Colors.white))),
+                                                  color: Color(0xFFF5C84C),
+shadows: [Shadow(color: Color(0x66F5C84C), blurRadius: 12)])),
                                       const SizedBox(height: 4),
                                       Text(
                                           '${up ? '+' : ''}${money(pl)} (${pct.toStringAsFixed(2)}%) total',
