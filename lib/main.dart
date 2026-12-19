@@ -1,21 +1,67 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'common.dart';
-import 'painters.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'chart_tab.dart';
 import 'market_page.dart';
-import 'trade_perp.dart';
 import 'theme_mode.dart';
 import 'home_cards.dart';
+import 'trade_log.dart';
+import 'auth.dart';
+import 'pin_lock.dart';
+import 'portfolio_page.dart';
+import 'profile_page.dart';
 
 void main() {
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: bg),
-    home: const Home(),
+    home: const AppGate(),
   ));
+}
+
+class AppGate extends StatefulWidget {
+  const AppGate({super.key});
+  @override
+  State<AppGate> createState() => _AppGateState();
+}
+
+class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    auth.load();
+    tradeLog.load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.paused && !auth.suppressLock) auth.lockNow();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: auth,
+        builder: (context, _) {
+          if (!auth.loaded) {
+            return const Scaffold(
+                backgroundColor: bg,
+                body: Center(child: CircularProgressIndicator()));
+          }
+          return Stack(fit: StackFit.expand, children: [
+            const Home(),
+            if (auth.locked) const Positioned.fill(child: PinLockScreen()),
+          ]);
+        },
+      );
 }
 
 class Home extends StatefulWidget {
@@ -40,64 +86,6 @@ class _HomeState extends State<Home> {
   void dispose() {
     timer?.cancel();
     super.dispose();
-  }
-
-  void openTrade(String s) => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => PerpTradePage(s)));
-
-  Widget stat(String label, String value, [Color? c]) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        const SizedBox(height: 2),
-        Text(value, style: TextStyle(fontSize: 15, color: c)),
-      ]);
-
-  Widget title(String t) => Padding(
-      padding: const EdgeInsets.only(top: 22, bottom: 6),
-      child: Text(t,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)));
-
-  Widget positionRow(String s) {
-    final p = store.pos[s]!;
-    final g = store.pnl(s);
-    final pct = p.margin == 0 ? 0.0 : g / p.margin * 100;
-    return InkWell(
-      onTap: () => openTrade(s),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFF222838)))),
-        child: Row(children: [
-          Expanded(
-              flex: 3,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name(s), style: const TextStyle(fontSize: 16)),
-                    Text(
-                        '${p.qty.abs().toStringAsFixed(4)} ${p.qty > 0 ? 'Long' : 'Short'} ${p.lev}x',
-                        style: TextStyle(
-                            color: p.qty > 0 ? green : red, fontSize: 12)),
-                  ])),
-          Expanded(
-              flex: 3,
-              child: SizedBox(
-                  height: 32,
-                  child: CustomPaint(
-                      painter: LinePainter(store.spark[s] ?? const <double>[])))),
-          Expanded(
-              flex: 3,
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(money(g),
-                        style: TextStyle(fontSize: 16, color: tone(g))),
-                    Text('${pct.toStringAsFixed(2)}%',
-                        style: TextStyle(color: tone(g), fontSize: 13)),
-                  ])),
-        ]),
-      ),
-    );
   }
 
   Widget _themeBtn() => const SizedBox(
@@ -163,48 +151,18 @@ class _HomeState extends State<Home> {
         const ChartTab(),
       ];
 
-  List<Widget> tradeTab() => const <Widget>[];
+  List<Widget> marketTab() => const <Widget>[];
 
-  List<Widget> portfolio() {
-    final pl = store.total - start;
-    return [
-      header('Portfolio'),
-      title('Summary'),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        stat('Total value', money(store.total)),
-        stat('Cash', money(store.cash)),
-        stat('P&L', money(pl), tone(pl)),
-      ]),
-      title('Open positions'),
-      if (store.pos.isEmpty)
-        const Text('Koi position nahi', style: TextStyle(color: Colors.grey)),
-      for (final s in store.pos.keys) positionRow(s),
-      title('History'),
-      if (store.history.isEmpty)
-        const Text('Abhi koi trade nahi', style: TextStyle(color: Colors.grey)),
-      for (final h in store.history.take(30))
-        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(h)),
-    ];
-  }
+  List<Widget> portfolio() => [
+        header('Portfolio'),
+        const SizedBox(height: 14),
+        const PortfolioPage(),
+      ];
 
   List<Widget> profile() => [
         header('Profile'),
-        title('Practice account'),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              color: card, borderRadius: BorderRadius.circular(14)),
-          child: const Text(
-              'Shuruaati balance \$10,000 (nakli paisa).\n'
-              'Crypto ke bhav Binance se live aate hain.\n'
-              'India aur Forex ke bhav Yahoo se aate hain.\n'
-              'Account ka data sirf is phone me save rehta hai.'),
-        ),
-        const SizedBox(height: 24),
-        OutlinedButton(
-            onLongPress: store.reset,
-            onPressed: () {},
-            child: const Text('Reset account (der tak dabao)')),
+        const SizedBox(height: 14),
+        const ProfilePage(),
       ];
 
   Widget _body(List<List<Widget> Function()> pages) {
@@ -227,7 +185,7 @@ class _HomeState extends State<Home> {
       home,
       watchlist,
       chartTab,
-      tradeTab,
+      marketTab,
       portfolio,
       profile,
     ];
