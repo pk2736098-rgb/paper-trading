@@ -4,7 +4,7 @@ import 'painters.dart';
 import 'watch.dart';
 import 'market_data.dart';
 import 'fchart.dart';
-import 'tvchart.dart';
+import 'trade_perp.dart';
 
 class _Note {
   final String text;
@@ -313,7 +313,7 @@ class _MarketPageState extends State<MarketPage> {
       pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       margin: const EdgeInsets.only(bottom: 12, right: 4),
       onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => TvChartPage(i.sym))),
+          context, MaterialPageRoute(builder: (_) => PerpTradePage(i.sym))),
       child: Row(children: [
         instLogo(i, 20),
         const SizedBox(width: 10),
