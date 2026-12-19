@@ -7,6 +7,7 @@ import 'glass.dart';
 import 'chart_tab.dart';
 import 'market_page.dart';
 import 'tvchart.dart';
+import 'trade_perp.dart';
 import 'theme_mode.dart';
 import 'home_cards.dart';
 
@@ -43,7 +44,7 @@ class _HomeState extends State<Home> {
   }
 
   void openTrade(String s) => Navigator.push(
-      context, MaterialPageRoute(builder: (_) => TvChartPage(s)));
+      context, MaterialPageRoute(builder: (_) => PerpTradePage(s)));
 
   Widget stat(String label, String value, [Color? c]) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
