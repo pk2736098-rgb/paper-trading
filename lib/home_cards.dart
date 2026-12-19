@@ -360,7 +360,7 @@ class _HomeSectionsState extends State<HomeSections> {
           padding: const EdgeInsets.fromLTRB(2, 12, 0, 8),
           child: Text(title,
               style: TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w700, color: tc))),
+                  fontSize: 22, fontWeight: FontWeight.w700))),
       SizedBox(
         height: h + 4,
         child: ListView.builder(
