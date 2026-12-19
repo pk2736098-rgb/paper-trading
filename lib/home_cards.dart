@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'market_data.dart';
+import 'logos.dart';
 import 'tvchart.dart';
 
-const _india = <String>[
+const _defIndia = <String>[
   '^NSEI',
   '^NSEBANK',
   '^BSESN',
@@ -16,7 +19,7 @@ const _india = <String>[
   'SBIN.NS',
 ];
 
-const _crypto = <String>[
+const _defCrypto = <String>[
   'BTCUSDT',
   'ETHUSDT',
   'SOLUSDT',
@@ -27,7 +30,7 @@ const _crypto = <String>[
   'LTCUSDT',
 ];
 
-const _fx = <String>[
+const _defFx = <String>[
   'EURUSD=X',
   'GBPUSD=X',
   'USDJPY=X',
@@ -37,6 +40,59 @@ const _fx = <String>[
   'USDCHF=X',
   'EURINR=X',
 ];
+
+class HomeRows extends ChangeNotifier {
+  final Map<String, List<String>> rows = {
+    'in': List<String>.from(_defIndia),
+    'crypto': List<String>.from(_defCrypto),
+    'fx': List<String>.from(_defFx),
+  };
+  bool loaded = false;
+
+  List<String> get allSyms => [
+        for (final l in rows.values)
+          for (final s in l) s
+      ];
+
+  bool has(String cat, String s) => (rows[cat] ?? const <String>[]).contains(s);
+
+  Future<void> load() async {
+    loaded = true;
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('home_rows_v1');
+    if (raw != null) {
+      try {
+        final d = jsonDecode(raw) as Map<String, dynamic>;
+        for (final k in rows.keys.toList()) {
+          final v = d[k];
+          if (v is List) rows[k] = List<String>.from(v);
+        }
+      } catch (_) {}
+    }
+    market.focus(allSyms);
+    notifyListeners();
+  }
+
+  Future<void> save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('home_rows_v1', jsonEncode(rows));
+  }
+
+  void toggle(String cat, String s) {
+    final l = rows[cat];
+    if (l == null) return;
+    if (l.contains(s)) {
+      l.remove(s);
+    } else {
+      l.add(s);
+    }
+    save();
+    market.focus(allSyms);
+    notifyListeners();
+  }
+}
+
+final homeRows = HomeRows();
 
 class AreaSpark extends CustomPainter {
   final List<double> data;
@@ -48,7 +104,7 @@ class AreaSpark extends CustomPainter {
     if (data.length < 2) return;
     final lo = data.reduce(min), hi = data.reduce(max);
     final range = hi - lo == 0 ? 1.0 : hi - lo;
-    final top = size.height * 0.42, bottom = size.height - 6;
+    final top = size.height * 0.40, bottom = size.height - 4;
     double y(double v) => bottom - (v - lo) / range * (bottom - top);
     final n = data.length;
     final pts = [
@@ -76,12 +132,85 @@ class AreaSpark extends CustomPainter {
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.2
+          ..strokeWidth = 1.8
           ..strokeJoin = StrokeJoin.round);
   }
 
   @override
   bool shouldRepaint(AreaSpark old) => true;
+}
+
+class _Picker extends StatefulWidget {
+  final String cat, title;
+  const _Picker(this.cat, this.title);
+  @override
+  State<_Picker> createState() => _PickerState();
+}
+
+class _PickerState extends State<_Picker> {
+  String q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [
+      for (final i in catalog)
+        if (i.cat == widget.cat &&
+            (q.isEmpty ||
+                i.title.toLowerCase().contains(q) ||
+                i.sub.toLowerCase().contains(q) ||
+                i.sym.toLowerCase().contains(q)))
+          i
+    ];
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+            child: Row(children: [
+              Expanded(
+                  child: Text('${widget.title} me jodo / hatao',
+                      style: const TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold))),
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Done')),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              decoration: const InputDecoration(
+                  hintText: 'Search...', prefixIcon: Icon(Icons.search)),
+              onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
+            ),
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: homeRows,
+              builder: (c, _) => ListView.builder(
+                itemCount: list.length,
+                itemBuilder: (c, k) {
+                  final i = list[k];
+                  final on = homeRows.has(widget.cat, i.sym);
+                  return ListTile(
+                    leading: instLogo(i, 18),
+                    title: Text(i.title),
+                    subtitle:
+                        Text(i.sub, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: Icon(
+                        on ? Icons.check_circle : Icons.add_circle_outline,
+                        color: on ? green : Colors.grey),
+                    onTap: () => homeRows.toggle(widget.cat, i.sym),
+                  );
+                },
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class HomeSections extends StatefulWidget {
@@ -95,10 +224,28 @@ class _HomeSectionsState extends State<HomeSections> {
   void initState() {
     super.initState();
     market.start();
-    market.focus([..._india, ..._crypto, ..._fx]);
+    if (!homeRows.loaded) {
+      homeRows.load();
+    } else {
+      market.focus(homeRows.allSyms);
+    }
   }
 
-  Widget _card(BuildContext context, String s, double w) {
+  void _snack(String m) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  void _picker(String cat, String title) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF151A24),
+      builder: (c) => _Picker(cat, title),
+    );
+  }
+
+  Widget _card(String cat, String s, double w, double h) {
     final has = store.price.containsKey(s);
     final p = store.price[s] ?? 0.0;
     final c = store.change[s] ?? 0.0;
@@ -106,12 +253,16 @@ class _HomeSectionsState extends State<HomeSections> {
     return GestureDetector(
       onTap: () => Navigator.push(
           context, MaterialPageRoute(builder: (_) => TvChartPage(s))),
+      onLongPress: () {
+        homeRows.toggle(cat, s);
+        _snack('${instOf(s)?.title ?? s} hata diya');
+      },
       child: Container(
         width: w,
-        height: 124,
-        margin: const EdgeInsets.only(right: 12, bottom: 14),
+        height: h,
+        margin: const EdgeInsets.only(right: 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
           gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -119,18 +270,18 @@ class _HomeSectionsState extends State<HomeSections> {
           border: Border.all(color: const Color(0x33FFFFFF)),
           boxShadow: const [
             BoxShadow(
-                color: Color(0xAA000000), blurRadius: 12, offset: Offset(0, 7)),
+                color: Color(0xAA000000), blurRadius: 8, offset: Offset(0, 4)),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(12),
           child: Stack(children: [
             Positioned.fill(
                 child: CustomPaint(
-                    painter: AreaSpark(
-                        store.spark[s] ?? const <double>[], col))),
+                    painter:
+                        AreaSpark(store.spark[s] ?? const <double>[], col))),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+              padding: const EdgeInsets.fromLTRB(9, 7, 9, 5),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -140,7 +291,7 @@ class _HomeSectionsState extends State<HomeSections> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  fontSize: 14,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: Color(0xFFE8ECF8)))),
                       if (has) ...[
@@ -149,11 +300,11 @@ class _HomeSectionsState extends State<HomeSections> {
                                 ? Icons.arrow_drop_up
                                 : Icons.arrow_drop_down,
                             color: col,
-                            size: 20),
+                            size: 16),
                         Text('${c >= 0 ? '+' : ''}${c.toStringAsFixed(2)}%',
                             style: TextStyle(
                                 color: col,
-                                fontSize: 12,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.bold)),
                       ],
                     ]),
@@ -163,7 +314,7 @@ class _HomeSectionsState extends State<HomeSections> {
                         alignment: Alignment.centerLeft,
                         child: Text(has ? fmtPrice(s, p) : '--',
                             style: const TextStyle(
-                                fontSize: 21,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white))),
                   ]),
@@ -174,22 +325,50 @@ class _HomeSectionsState extends State<HomeSections> {
     );
   }
 
-  Widget _row(
-      BuildContext context, String title, Color tc, List<String> syms) {
-    final w = MediaQuery.of(context).size.width * 0.43;
+  Widget _plus(String cat, String title, Color tc, double h) =>
+      GestureDetector(
+        onTap: () => _picker(cat, title),
+        child: Container(
+          width: h * 1.1,
+          height: h,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B2236), Color(0xFF0D1220)]),
+            border: Border.all(color: tc.withAlpha(170)),
+          ),
+          child: Center(
+            child: Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: tc.withAlpha(50)),
+              child: Icon(Icons.add, color: tc, size: 22),
+            ),
+          ),
+        ),
+      );
+
+  Widget _row(String cat, String title, Color tc) {
+    final sw = MediaQuery.of(context).size.width;
+    final w = sw * 0.42, h = sw * 0.155;
+    final syms = homeRows.rows[cat] ?? <String>[];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-          padding: const EdgeInsets.fromLTRB(2, 20, 0, 10),
+          padding: const EdgeInsets.fromLTRB(2, 12, 0, 8),
           child: Text(title,
               style: TextStyle(
                   fontSize: 22, fontWeight: FontWeight.w700, color: tc))),
       SizedBox(
-        height: 140,
+        height: h + 4,
         child: ListView.builder(
           scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          itemCount: syms.length,
-          itemBuilder: (c, i) => _card(c, syms[i], w),
+          itemCount: syms.length + 1,
+          itemBuilder: (c, i) => i < syms.length
+              ? _card(cat, syms[i], w, h)
+              : _plus(cat, title, tc, h),
         ),
       ),
     ]);
@@ -197,12 +376,12 @@ class _HomeSectionsState extends State<HomeSections> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([store, market]),
+        listenable: Listenable.merge([store, market, homeRows]),
         builder: (context, _) =>
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _row(context, 'India market', const Color(0xFFE5484D), _india),
-          _row(context, 'Crypto', const Color(0xFF4F9CFF), _crypto),
-          _row(context, 'Forex', const Color(0xFFC084FC), _fx),
+          _row('in', 'India market', const Color(0xFFE5484D)),
+          _row('crypto', 'Crypto', const Color(0xFF4F9CFF)),
+          _row('fx', 'Forex', const Color(0xFFC084FC)),
         ]),
       );
 }
