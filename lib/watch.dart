@@ -5,6 +5,7 @@ import 'common.dart';
 import 'market_data.dart';
 import 'logos.dart';
 import 'tvchart.dart';
+import 'trade_perp.dart';
 
 export 'logos.dart';
 
@@ -176,7 +177,7 @@ Widget watchRow(BuildContext context, String s) {
   final diff = p - p / (1 + c / 100);
   return box(
     onTap: () => Navigator.push(
-        context, MaterialPageRoute(builder: (_) => TvChartPage(s))),
+        context, MaterialPageRoute(builder: (_) => PerpTradePage(s))),
     onLongPress: () {
       wstore.toggle(s);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -413,7 +414,7 @@ class _SearchState extends State<SearchPage> {
                   onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => TvChartPage(i.sym))),
+                          builder: (_) => PerpTradePage(i.sym))),
                   child: Row(children: [
                     instLogo(i, 20),
                     const SizedBox(width: 12),
