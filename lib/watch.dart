@@ -4,7 +4,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'market_data.dart';
 import 'logos.dart';
-import 'tvchart.dart';
 import 'trade_perp.dart';
 
 export 'logos.dart';
