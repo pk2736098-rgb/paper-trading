@@ -12,6 +12,8 @@ dependencies:
   http: ^1.2.0
   shared_preferences: ^2.3.0
   webview_flutter: ^4.10.0
+  crypto: ^3.0.3
+  image_picker: ^1.1.2
 
 flutter:
   uses-material-design: true
