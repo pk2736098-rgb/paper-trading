@@ -184,9 +184,31 @@ class PortfolioCard extends StatelessWidget {
                                           child: Text(money(store.total),
                                               style: const TextStyle(
                                                   fontSize: 32,
-                                                  fontWeight: FontWeight.w800,
+                                                  fontWeight: FontWeight.w900,
                                                   color: Color(0xFFF5C84C),
-shadows: [Shadow(color: Color(0x66F5C84C), blurRadius: 12)]))),
+                                                  shadows: [
+                                                    Shadow(
+                                                        color:
+                                                            Color(0xFFB8860B),
+                                                        offset: Offset(1, 1)),
+                                                    Shadow(
+                                                        color:
+                                                            Color(0xFF9A7209),
+                                                        offset: Offset(2, 2)),
+                                                    Shadow(
+                                                        color:
+                                                            Color(0xFF7D5C07),
+                                                        offset: Offset(3, 3)),
+                                                    Shadow(
+                                                        color:
+                                                            Color(0xFF5E4405),
+                                                        offset: Offset(4, 4)),
+                                                    Shadow(
+                                                        color:
+                                                            Color(0x99000000),
+                                                        offset: Offset(6, 7),
+                                                        blurRadius: 5),
+                                                  ]))),
                                       const SizedBox(height: 4),
                                       Text(
                                           '${up ? '+' : ''}${money(pl)} (${pct.toStringAsFixed(2)}%) total',
