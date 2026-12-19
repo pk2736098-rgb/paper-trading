@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'market_data.dart';
 import 'logos.dart';
-import 'tvchart.dart';
+import 'trade_perp.dart';
 
 const _defIndia = <String>[
   '^NSEI',
@@ -252,7 +252,7 @@ class _HomeSectionsState extends State<HomeSections> {
     final col = c >= 0 ? green : red;
     return GestureDetector(
       onTap: () => Navigator.push(
-          context, MaterialPageRoute(builder: (_) => TvChartPage(s))),
+          context, MaterialPageRoute(builder: (_) => PerpTradePage(s))),
       onLongPress: () {
         homeRows.toggle(cat, s);
         _snack('${instOf(s)?.title ?? s} hata diya');
