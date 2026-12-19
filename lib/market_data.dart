@@ -333,6 +333,14 @@ class Market extends ChangeNotifier {
     refreshNow();
   }
 
+    Future<void> quoteNow(String s) async {
+    if (isYahoo(s)) {
+      await _yQuote(s);
+    } else if (!coins.contains(s)) {
+      await _binanceBatch([s]);
+    }
+    notifyListeners();
+    }
   Future<void> refreshNow() async {
     if (_busy) {
       _again = true;
