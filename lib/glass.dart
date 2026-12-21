@@ -115,7 +115,7 @@ class PortfolioCard extends StatelessWidget {
         listenable: store,
         builder: (context, _) {
           final pl = store.total - start - bonus.total;
-          final pl = store.total - start;
+          final pct = pl / start * 100;
           final up = pl >= 0;
           final col = up ? green : red;
           final steep = cl(0.45 + pct.abs() * 0.15, 0.45, 1.0);
