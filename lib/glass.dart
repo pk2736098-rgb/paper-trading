@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'bonus.dart';
 
 class TrendPainter extends CustomPainter {
   final bool up;
@@ -113,7 +114,7 @@ class PortfolioCard extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: store,
         builder: (context, _) {
-          final pl = store.total - start;
+          final pl = store.total - start - bonus.total;
           final pct = pl / start * 100;
           final up = pl >= 0;
           final col = up ? green : red;
