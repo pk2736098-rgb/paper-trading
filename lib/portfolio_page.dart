@@ -52,7 +52,8 @@ class _PortfolioPageState extends State<PortfolioPage> {
 
   Widget _mini(String k, String v, [Color? c]) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(k, style: const TextStyle(color: Color(0xFFAAB2C8), fontSize: 11.5)),
+        Text(k,
+            style: const TextStyle(color: Color(0xFFAAB2C8), fontSize: 11.5)),
         const SizedBox(height: 2),
         Text(v,
             maxLines: 1,
@@ -67,71 +68,107 @@ class _PortfolioPageState extends State<PortfolioPage> {
     final open = store.pos.keys.fold<double>(0, (a, s) => a + store.pnl(s));
     final col = tone(pl);
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF222B42), Color(0xFF0D1220)]),
-        border: Border.all(color: const Color(0x55FFFFFF)),
+        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFF04060B),
         boxShadow: [
           BoxShadow(
-              color: col.withAlpha(30),
-              blurRadius: 18,
-              offset: const Offset(0, 6)),
+              color: col.withAlpha(34),
+              blurRadius: 22,
+              offset: const Offset(0, 8)),
           const BoxShadow(
-              color: Color(0xCC000000), blurRadius: 12, offset: Offset(0, 8)),
+              color: Color(0xCC000000), blurRadius: 14, offset: Offset(0, 10)),
         ],
       ),
-      child: Column(children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                const Text('Total value',
-                    style: TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
-                FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(money(store.total),
-                        style: const TextStyle(
-                            fontSize: 26,
-                            fontWeight: FontWeight.w900,
-                            color: Color(0xFFF5C84C),
-                            shadows: [
-                              Shadow(
-                                  color: Color(0xFF9A7209),
-                                  offset: Offset(1, 1)),
-                              Shadow(
-                                  color: Color(0xFF7D5C07),
-                                  offset: Offset(2, 2)),
-                              Shadow(
-                                  color: Color(0x99000000),
-                                  offset: Offset(3, 4),
-                                  blurRadius: 3),
-                            ]))),
-              ])),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            const Text('P&L',
-                style: TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
-            Text('${pl >= 0 ? '+' : ''}${money(pl)}',
-                style: TextStyle(
-                    color: col, fontSize: 16, fontWeight: FontWeight.w800)),
-            Text('${pct.toStringAsFixed(2)}%',
-                style: TextStyle(color: col, fontSize: 11.5)),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2A3350), Color(0xFF0D1220)]),
+          border: Border.all(color: const Color(0x66FFFFFF)),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(children: [
+            const Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 46,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)]))),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        const Text('Total value',
+                            style: TextStyle(
+                                color: Color(0xFFAAB2C8), fontSize: 12)),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(money(store.total),
+                                style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFF5C84C),
+                                    shadows: [
+                                      Shadow(
+                                          color: Color(0xFFB8860B),
+                                          offset: Offset(1, 1)),
+                                      Shadow(
+                                          color: Color(0xFF9A7209),
+                                          offset: Offset(2, 2)),
+                                      Shadow(
+                                          color: Color(0xFF7D5C07),
+                                          offset: Offset(3, 3)),
+                                      Shadow(
+                                          color: Color(0xFF5E4405),
+                                          offset: Offset(4, 4)),
+                                      Shadow(
+                                          color: Color(0x99000000),
+                                          offset: Offset(5, 6),
+                                          blurRadius: 4),
+                                    ]))),
+                      ])),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    const Text('P&L',
+                        style:
+                            TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
+                    Text('${pl >= 0 ? '+' : ''}${money(pl)}',
+                        style: TextStyle(
+                            color: col,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                    Text('${pct.toStringAsFixed(2)}%',
+                        style: TextStyle(color: col, fontSize: 11.5)),
+                  ]),
+                ]),
+                const SizedBox(height: 8),
+                Container(height: 1, color: const Color(0x22FFFFFF)),
+                const SizedBox(height: 8),
+                Row(children: [
+                  _mini('Cash', money(store.cash)),
+                  _mini('Margin used', money(store.invested)),
+                  _mini('Open P&L', money(open), tone(open)),
+                ]),
+              ]),
+            ),
           ]),
-        ]),
-        const SizedBox(height: 8),
-        Container(height: 1, color: const Color(0x22FFFFFF)),
-        const SizedBox(height: 8),
-        Row(children: [
-          _mini('Cash', money(store.cash)),
-          _mini('Margin used', money(store.invested)),
-          _mini('Open P&L', money(open), tone(open)),
-        ]),
-      ]),
+        ),
+      ),
     );
   }
 
@@ -140,20 +177,13 @@ class _PortfolioPageState extends State<PortfolioPage> {
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() => view = ix),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          height: 46,
+        child: Container(
+          height: 44,
           margin: EdgeInsets.only(right: ix == 0 ? 10 : 0),
+          padding: const EdgeInsets.only(bottom: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: on
-                    ? const [Color(0xFF5B93FF), Color(0xFF2B4FB8)]
-                    : const [Color(0xFF1E2538), Color(0xFF111626)]),
-            border: Border.all(
-                color: on ? const Color(0x88FFFFFF) : const Color(0x33FFFFFF)),
+            borderRadius: BorderRadius.circular(15),
+            color: const Color(0xFF04060B),
             boxShadow: [
               if (on)
                 const BoxShadow(
@@ -163,26 +193,40 @@ class _PortfolioPageState extends State<PortfolioPage> {
               const BoxShadow(
                   color: Color(0x99000000),
                   blurRadius: 8,
-                  offset: Offset(0, 4)),
+                  offset: Offset(0, 5)),
             ],
           ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 18, color: on ? Colors.white : Colors.grey),
-            const SizedBox(width: 8),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700)),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                  color: const Color(0x33FFFFFF),
-                  borderRadius: BorderRadius.circular(10)),
-              child: Text('$count',
-                  style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.bold)),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: on
+                      ? const [Color(0xFF5B93FF), Color(0xFF2B4FB8)]
+                      : const [Color(0xFF232C45), Color(0xFF111626)]),
+              border: Border.all(
+                  color:
+                      on ? const Color(0x99FFFFFF) : const Color(0x44FFFFFF)),
             ),
-          ]),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 16, color: on ? Colors.white : Colors.grey),
+              const SizedBox(width: 6),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                decoration: BoxDecoration(
+                    color: const Color(0x33FFFFFF),
+                    borderRadius: BorderRadius.circular(10)),
+                child: Text('$count',
+                    style: const TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.bold)),
+              ),
+            ]),
+          ),
         ),
       ),
     );
