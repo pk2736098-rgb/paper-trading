@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'common.dart';
 import 'market_data.dart';
 import 'trade_log.dart';
+import 'bonus.dart';
 import 'watch.dart';
 
 const _mon = [
@@ -35,7 +36,8 @@ Widget _kv(String k, String v, [Color? c]) =>
     ]);
 
 class PortfolioPage extends StatefulWidget {
-  const PortfolioPage({super.key});
+  final Widget header;
+  const PortfolioPage({super.key, required this.header});
   @override
   State<PortfolioPage> createState() => _PortfolioPageState();
 }
@@ -48,54 +50,140 @@ class _PortfolioPageState extends State<PortfolioPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Widget _stat(String k, String v, [Color? c]) => Expanded(
+  Widget _mini(String k, String v, [Color? c]) => Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(k, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        const SizedBox(height: 3),
+        Text(k, style: const TextStyle(color: Color(0xFFAAB2C8), fontSize: 11.5)),
+        const SizedBox(height: 2),
         Text(v,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 16, fontWeight: FontWeight.w700, color: c)),
+                fontSize: 14, fontWeight: FontWeight.w700, color: c)),
       ]));
 
   Widget _summary() {
-    final pl = store.total - start;
-    return box(
-      r: 18,
-      pad: const EdgeInsets.all(16),
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Summary',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 14),
+    final pl = store.total - start - bonus.total;
+    final pct = pl / start * 100;
+    final open = store.pos.keys.fold<double>(0, (a, s) => a + store.pnl(s));
+    final col = tone(pl);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF222B42), Color(0xFF0D1220)]),
+        border: Border.all(color: const Color(0x55FFFFFF)),
+        boxShadow: [
+          BoxShadow(
+              color: col.withAlpha(30),
+              blurRadius: 18,
+              offset: const Offset(0, 6)),
+          const BoxShadow(
+              color: Color(0xCC000000), blurRadius: 12, offset: Offset(0, 8)),
+        ],
+      ),
+      child: Column(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                const Text('Total value',
+                    style: TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(money(store.total),
+                        style: const TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFFF5C84C),
+                            shadows: [
+                              Shadow(
+                                  color: Color(0xFF9A7209),
+                                  offset: Offset(1, 1)),
+                              Shadow(
+                                  color: Color(0xFF7D5C07),
+                                  offset: Offset(2, 2)),
+                              Shadow(
+                                  color: Color(0x99000000),
+                                  offset: Offset(3, 4),
+                                  blurRadius: 3),
+                            ]))),
+              ])),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const Text('P&L',
+                style: TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
+            Text('${pl >= 0 ? '+' : ''}${money(pl)}',
+                style: TextStyle(
+                    color: col, fontSize: 16, fontWeight: FontWeight.w800)),
+            Text('${pct.toStringAsFixed(2)}%',
+                style: TextStyle(color: col, fontSize: 11.5)),
+          ]),
+        ]),
+        const SizedBox(height: 8),
+        Container(height: 1, color: const Color(0x22FFFFFF)),
+        const SizedBox(height: 8),
         Row(children: [
-          _stat('Total value', money(store.total)),
-          _stat('Cash', money(store.cash)),
-          _stat('P&L', money(pl), tone(pl)),
+          _mini('Cash', money(store.cash)),
+          _mini('Margin used', money(store.invested)),
+          _mini('Open P&L', money(open), tone(open)),
         ]),
       ]),
     );
   }
 
-  Widget _tabBox(String title, int count, int ix) {
+  Widget _tabBox(String title, IconData icon, int count, int ix) {
     final on = view == ix;
     return Expanded(
-      child: box(
-        r: 16,
-        pad: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-        margin: EdgeInsets.only(bottom: 14, right: ix == 0 ? 12 : 0),
-        colors: on ? const [Color(0xFF5B93FF), Color(0xFF2B4FB8)] : null,
+      child: GestureDetector(
         onTap: () => setState(() => view = ix),
-        child: Column(children: [
-          Text(title,
-              style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text('$count',
-              style: TextStyle(
-                  fontSize: 13, color: on ? Colors.white : Colors.grey)),
-        ]),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 46,
+          margin: EdgeInsets.only(right: ix == 0 ? 10 : 0),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: on
+                    ? const [Color(0xFF5B93FF), Color(0xFF2B4FB8)]
+                    : const [Color(0xFF1E2538), Color(0xFF111626)]),
+            border: Border.all(
+                color: on ? const Color(0x88FFFFFF) : const Color(0x33FFFFFF)),
+            boxShadow: [
+              if (on)
+                const BoxShadow(
+                    color: Color(0x663B6BFF),
+                    blurRadius: 14,
+                    offset: Offset(0, 5)),
+              const BoxShadow(
+                  color: Color(0x99000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 4)),
+            ],
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 18, color: on ? Colors.white : Colors.grey),
+            const SizedBox(width: 8),
+            Text(title,
+                style: const TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(10)),
+              child: Text('$count',
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+          ]),
+        ),
       ),
     );
   }
@@ -203,18 +291,23 @@ class _PortfolioPageState extends State<PortfolioPage> {
           child: Text(t,
               style: const TextStyle(color: Colors.grey, fontSize: 15))));
 
-  Widget _openList() {
-    final keys = store.pos.keys.toList();
-    if (keys.isEmpty) return _empty('Koi open position nahi');
-    return Column(children: [for (final s in keys) _openCard(s)]);
-  }
-
-  Widget _histList() {
+  Widget _list() {
+    if (view == 0) {
+      final keys = store.pos.keys.toList();
+      if (keys.isEmpty) {
+        return ListView(children: [_empty('Koi open position nahi')]);
+      }
+      return ListView(
+          padding: const EdgeInsets.only(bottom: 14),
+          children: [for (final s in keys) _openCard(s)]);
+    }
     final rs = tradeLog.recs;
-    if (rs.isEmpty) return _empty('Pichhle 5 din me koi trade nahi');
+    if (rs.isEmpty) {
+      return ListView(children: [_empty('Pichhle 5 din me koi trade nahi')]);
+    }
     final tot = rs.fold<double>(0, (a, r) => a + r.net);
     final wins = rs.where((r) => r.net > 0).length;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return ListView(padding: const EdgeInsets.only(bottom: 14), children: [
       Padding(
         padding: const EdgeInsets.only(bottom: 12, left: 2),
         child: Text(
@@ -232,16 +325,21 @@ class _PortfolioPageState extends State<PortfolioPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([store, tradeLog]),
-        builder: (context, _) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _summary(),
-              Row(children: [
-                _tabBox('Open position', store.pos.length, 0),
-                _tabBox('History', tradeLog.recs.length, 1),
-              ]),
-              view == 0 ? _openList() : _histList(),
+        listenable: Listenable.merge([store, tradeLog, bonus]),
+        builder: (context, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(children: [
+            widget.header,
+            const SizedBox(height: 10),
+            _summary(),
+            const SizedBox(height: 10),
+            Row(children: [
+              _tabBox('Open position', Icons.trending_up, store.pos.length, 0),
+              _tabBox('History', Icons.history, tradeLog.recs.length, 1),
             ]),
+            const SizedBox(height: 12),
+            Expanded(child: _list()),
+          ]),
+        ),
       );
 }
