@@ -6,6 +6,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,6 +24,48 @@ jobs:
           restore-keys: gradle-
       - run: flutter create . --platforms=android --project-name paper_trading
       - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: App name and icon
+        continue-on-error: true
+        run: |
+          sed -i 's|android:label="[^"]*"|android:label="Paper Trading Pro Max"|' android/app/src/main/AndroidManifest.xml
+          src=""
+          if [ -f app_icon.png ]; then
+            src="app_icon.png"
+          else
+            bestt=0
+            for f in *.png *.PNG *.jpg *.jpeg; do
+              [ -f "$f" ] || continue
+              t=$(git log -1 --format=%ct -- "$f" 2>/dev/null || echo 0)
+              if [ "${t:-0}" -ge "$bestt" ]; then bestt=${t:-0}; src="$f"; fi
+            done
+          fi
+          if [ -z "$src" ]; then
+            echo "::error::Logo nahi mila. GitHub ke main folder me app_icon.png upload karo"
+            exit 1
+          fi
+          echo "::notice::Logo file use hui: $src"
+          sudo apt-get update -qq || true
+          sudo apt-get install -y -qq imagemagick || true
+          IM=convert
+          if command -v magick >/dev/null 2>&1; then IM=magick; fi
+          if [ "$src" = "app_icon.png" ]; then
+            $IM "app_icon.png[0]" -background none /tmp/base.png
+          else
+            $IM "$src[0]" -fuzz 12% -trim +repage /tmp/base.png
+          fi
+          R=android/app/src/main/res
+          for e in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d=${e%%:*}
+            s=${e##*:}
+            mkdir -p $R/mipmap-$d
+            $IM /tmp/base.png -resize ${s}x${s} -background none -gravity center -extent ${s}x${s} $R/mipmap-$d/ic_launcher.png
+          done
+          mkdir -p $R/drawable-xxxhdpi $R/mipmap-anydpi-v26 $R/values
+          $IM /tmp/base.png -resize 300x300 -background none -gravity center -extent 432x432 $R/drawable-xxxhdpi/ic_launcher_foreground.png
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<resources>' '    <color name="ic_launcher_background">#F2F6FF</color>' '</resources>' > $R/values/ic_launcher_background.xml
+          printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' '    <background android:drawable="@color/ic_launcher_background"/>' '    <foreground android:drawable="@drawable/ic_launcher_foreground"/>' '</adaptive-icon>' > $R/mipmap-anydpi-v26/ic_launcher.xml
+          ls -l $R/mipmap-xxxhdpi/ic_launcher.png
+          echo "::notice::Icon ban gaya"
       - name: Turn off release lint
         run: |
           if [ -f android/app/build.gradle.kts ]; then
@@ -30,26 +74,6 @@ jobs:
             printf '\nandroid {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }\n}\n' >> android/app/build.gradle
           fi
       - run: flutter pub get
-      - name: App name and icon
-        continue-on-error: true
-        run: |
-          sed -i 's|android:label="[^"]*"|android:label="Paper Trading Pro Max"|' android/app/src/main/AndroidManifest.xml
-          f=$(ls -S *.png 2>/dev/null | head -1)
-          if [ -n "$f" ]; then
-            mkdir -p assets
-            cp "$f" assets/icon.png
-            flutter pub add --dev flutter_launcher_icons
-            cat > icons.yaml <<'EOF'
-          flutter_launcher_icons:
-            android: true
-            ios: false
-            image_path: "assets/icon.png"
-            adaptive_icon_background: "#020A28"
-            adaptive_icon_foreground: "assets/icon.png"
-            adaptive_icon_foreground_inset: 12
-          EOF
-            dart run flutter_launcher_icons -f icons.yaml
-          fi
       - name: Check code errors
         run: |
           flutter analyze --no-pub lib > analyze.txt 2>&1 || true
