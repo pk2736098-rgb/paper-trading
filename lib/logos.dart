@@ -4,15 +4,6 @@ import 'common.dart';
 import 'market_data.dart';
 
 const _domains = <String, String>{
-  '^NSEI': 'nseindia.com',
-  '^NSEBANK': 'nseindia.com',
-  '^CNXIT': 'nseindia.com',
-  '^CNXAUTO': 'nseindia.com',
-  '^CNXPHARMA': 'nseindia.com',
-  '^CNXFMCG': 'nseindia.com',
-  '^CNXMETAL': 'nseindia.com',
-  '^INDIAVIX': 'nseindia.com',
-  '^BSESN': 'bseindia.com',
   'LIQUIDBEES': 'nipponindiaetf.com',
   'GOLDBEES': 'nipponindiaetf.com',
   'SILVERBEES': 'nipponindiaetf.com',
@@ -104,6 +95,18 @@ const _domains = <String, String>{
   'LICI': 'licindia.in',
 };
 
+const _idxTag = <String, String>{
+  '^NSEI': 'N50',
+  '^NSEBANK': 'BNF',
+  '^BSESN': 'SX',
+  '^CNXIT': 'IT',
+  '^CNXAUTO': 'AUTO',
+  '^CNXPHARMA': 'PH',
+  '^CNXFMCG': 'FMCG',
+  '^CNXMETAL': 'MET',
+  '^INDIAVIX': 'VIX',
+};
+
 const _cc = <String, int>{
   'BTCUSDT': 0xFFF7931A,
   'ETHUSDT': 0xFF627EEA,
@@ -142,9 +145,33 @@ const _palette = [
   Color(0xFF2B8A3E),
 ];
 
+Widget _badge(String t, Color c, double r) {
+  final len = t.length;
+  final fs = r * (len <= 2 ? 0.72 : (len == 3 ? 0.56 : 0.44));
+  return Container(
+    width: r * 2,
+    height: r * 2,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [c, Color.lerp(c, Colors.black, 0.45)!])),
+    child: Text(t,
+        style: TextStyle(
+            fontSize: fs,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            letterSpacing: len > 2 ? -0.3 : 0)),
+  );
+}
+
+// Sirf sharp logo dikhata hai. Dhundla (chhota) mila to agla link, aakhir me fallback.
 class NetLogo extends StatefulWidget {
   final List<String> urls;
   final double size, pad;
+  final int minPx;
   final Widget fallback;
   final Color? bg;
   const NetLogo({
@@ -154,6 +181,7 @@ class NetLogo extends StatefulWidget {
     required this.fallback,
     this.bg,
     this.pad = 0,
+    this.minPx = 0,
   });
   @override
   State<NetLogo> createState() => _NetLogoState();
@@ -161,32 +189,89 @@ class NetLogo extends StatefulWidget {
 
 class _NetLogoState extends State<NetLogo> {
   int i = 0;
-  int failed = -1;
+  bool ok = false;
+  ImageStream? _stream;
+  ImageStreamListener? _listener;
+
+  String get _key => widget.urls.join('|');
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(NetLogo old) {
+    super.didUpdateWidget(old);
+    if (old.urls.join('|') != _key) {
+      i = 0;
+      ok = false;
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  void _stop() {
+    final s = _stream, l = _listener;
+    if (s != null && l != null) s.removeListener(l);
+    _stream = null;
+    _listener = null;
+  }
+
+  void _next() {
+    i++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+  }
+
+  void _good(bool sync) {
+    if (sync) {
+      ok = true;
+    } else if (mounted) {
+      setState(() => ok = true);
+    }
+  }
+
+  void _load() {
+    _stop();
+    if (i >= widget.urls.length) {
+      if (mounted) setState(() => ok = false);
+      return;
+    }
+    final stream =
+        NetworkImage(widget.urls[i]).resolve(const ImageConfiguration());
+    final l = ImageStreamListener((info, sync) {
+      if (info.image.width < widget.minPx ||
+          info.image.height < widget.minPx) {
+        _next();
+      } else {
+        _good(sync);
+      }
+    }, onError: (e, st) => _next());
+    _stream = stream;
+    _listener = l;
+    stream.addListener(l);
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (i >= widget.urls.length) return widget.fallback;
-    final img = Image.network(
-      widget.urls[i],
-      key: ValueKey(widget.urls[i]),
-      fit: BoxFit.cover,
-      errorBuilder: (c, e, st) {
-        if (failed != i) {
-          failed = i;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => i++);
-          });
-        }
-        return widget.fallback;
-      },
-      loadingBuilder: (c, child, p) => p == null ? child : widget.fallback,
-    );
+    if (!ok || i >= widget.urls.length) return widget.fallback;
     return Container(
       width: widget.size,
       height: widget.size,
       padding: EdgeInsets.all(widget.pad),
       decoration: BoxDecoration(shape: BoxShape.circle, color: widget.bg),
-      child: ClipOval(child: img),
+      child: ClipOval(
+          child: Image.network(widget.urls[i],
+              fit: BoxFit.cover,
+              errorBuilder: (c, e, st) => widget.fallback)),
     );
   }
 }
@@ -195,21 +280,13 @@ Widget cryptoLogo(String s, double r) {
   final base = name(s).toLowerCase();
   final up = name(s).toUpperCase();
   final short = up.length > 3 ? up.substring(0, 3) : up;
-  final fb = CircleAvatar(
-      radius: r,
-      backgroundColor: Color(_cc[s] ?? 0xFF4F8CFF),
-      child: Text(short,
-          style: TextStyle(
-              fontSize: r * 0.5,
-              fontWeight: FontWeight.bold,
-              color: Colors.white)));
   return NetLogo(
     urls: [
       'https://cdn.jsdelivr.net/gh/spothq/cryptocurrency-icons@master/128/color/$base.png',
       'https://assets.coincap.io/assets/icons/$base@2x.png',
     ],
     size: r * 2,
-    fallback: fb,
+    fallback: _badge(short, Color(_cc[s] ?? 0xFF4F8CFF), r),
   );
 }
 
@@ -217,14 +294,7 @@ Widget coinIcon(String s, double r) => cryptoLogo(s, r);
 
 Widget _flagDot(String cur, double r) {
   final code = _flag[cur];
-  final fb = CircleAvatar(
-      radius: r,
-      backgroundColor: const Color(0xFF1C2438),
-      child: Text(cur.substring(0, 1),
-          style: TextStyle(
-              fontSize: r * 0.8,
-              fontWeight: FontWeight.bold,
-              color: Colors.white)));
+  final fb = _badge(cur.substring(0, 1), const Color(0xFF3B5BDB), r);
   if (code == null) return fb;
   return Container(
     decoration: BoxDecoration(
@@ -252,26 +322,26 @@ Widget _fxLogo(Inst i, double r) {
 }
 
 Widget _inLogo(Inst i, double r) {
-  final key = i.group == 'Indices' ? i.sym : i.title;
-  final d = _domains[key];
+  if (i.group == 'Indices') {
+    return _badge(_idxTag[i.sym] ?? 'IDX', const Color(0xFF1D4ED8), r);
+  }
   final txt = (i.icon.isNotEmpty ? i.icon : i.title).toUpperCase();
   final two = txt.substring(0, min(2, txt.length));
-  final p = _palette[i.sym.codeUnits.fold<int>(0, (a, b) => a + b) %
-      _palette.length];
-  final fb = CircleAvatar(
-      radius: r,
-      backgroundColor: p,
-      child: Text(two,
-          style: TextStyle(
-              fontSize: r * 0.62,
-              fontWeight: FontWeight.bold,
-              color: Colors.white)));
+  final p = _palette[
+      i.sym.codeUnits.fold<int>(0, (a, b) => a + b) % _palette.length];
+  final fb = _badge(two, p, r);
+  final d = _domains[i.title];
   if (d == null) return fb;
   return NetLogo(
-    urls: ['https://www.google.com/s2/favicons?domain=$d&sz=128'],
+    urls: [
+      'https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://$d&size=256',
+      'https://www.google.com/s2/favicons?domain=$d&sz=256',
+      'https://favicon.im/$d?larger=true',
+    ],
     size: r * 2,
-    pad: r * 0.18,
+    pad: r * 0.16,
     bg: const Color(0xFFF2F4F8),
+    minPx: 80,
     fallback: fb,
   );
 }
