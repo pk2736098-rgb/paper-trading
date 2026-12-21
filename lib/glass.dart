@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'bonus.dart';
 
 class TrendPainter extends CustomPainter {
   final bool up;
