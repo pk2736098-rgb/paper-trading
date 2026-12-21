@@ -9,6 +9,7 @@ import 'theme_mode.dart';
 import 'home_cards.dart';
 import 'trade_log.dart';
 import 'auth.dart';
+import 'bonus.dart';
 import 'pin_lock.dart';
 import 'portfolio_page.dart';
 import 'profile_page.dart';
@@ -34,6 +35,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     auth.load();
     tradeLog.load();
+    bonus.load();
   }
 
   @override
@@ -151,53 +153,39 @@ class _HomeState extends State<Home> {
         const ChartTab(),
       ];
 
-  List<Widget> marketTab() => const <Widget>[];
-
-  List<Widget> portfolio() => [
-        header('Portfolio'),
-        const SizedBox(height: 14),
-        const PortfolioPage(),
-      ];
-
-  List<Widget> profile() => [
-        header('Profile'),
-        const SizedBox(height: 14),
-        const ProfilePage(),
-      ];
-
-  Widget _body(List<List<Widget> Function()> pages) {
-    if (tab == 3) return const MarketPage();
-    if (tab == 0) {
-      return SingleChildScrollView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: home()),
-      );
+  Widget _body() {
+    switch (tab) {
+      case 0:
+        return SingleChildScrollView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: home()),
+        );
+      case 1:
+        return ListView(
+            padding: const EdgeInsets.all(16), children: watchlist());
+      case 2:
+        return ListView(
+            padding: const EdgeInsets.all(16), children: chartTab());
+      case 3:
+        return const MarketPage();
+      case 4:
+        return PortfolioPage(header: header('Portfolio'));
+      default:
+        return ProfilePage(header: header('Profile'));
     }
-    return ListView(
-        padding: const EdgeInsets.all(16), children: pages[tab]());
   }
 
   @override
-  Widget build(BuildContext context) {
-    final pages = <List<Widget> Function()>[
-      home,
-      watchlist,
-      chartTab,
-      marketTab,
-      portfolio,
-      profile,
-    ];
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => ThemeShell(
-        child: Scaffold(
-          body: SafeArea(child: _body(pages)),
-          bottomNavigationBar:
-              GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) => ThemeShell(
+          child: Scaffold(
+            body: SafeArea(child: _body()),
+            bottomNavigationBar:
+                GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
+          ),
         ),
-      ),
-    );
-  }
+      );
 }
