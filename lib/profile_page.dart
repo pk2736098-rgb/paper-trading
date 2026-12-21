@@ -568,7 +568,9 @@ class _ProfilePageState extends State<ProfilePage> {
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 10),
           child: Center(
-            child: Text('Paper Trading Pro Max v1.0\nNakli paisa, asli bhav',
+            padding: EdgeInsets.symmetric(vertical: 10),
+          child: Center(
+              child: Text('Paper Trading Pro Max v1.0\nNakli paisa, asli bhav',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey, fontSize: 12))),
         ),
@@ -669,5 +671,5 @@ class _ProfilePageState extends State<ProfilePage> {
           ]),
         ),
       );
-}
+          }
    
