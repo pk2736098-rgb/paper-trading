@@ -310,7 +310,54 @@ Widget _flagDot(String cur, double r) {
   );
 }
 
+const _mTag = <String, String>{
+  'XAU': 'Au',
+  'XAG': 'Ag',
+  'XPT': 'Pt',
+  'XPD': 'Pd',
+};
+
+const _mCol = <String, List<Color>>{
+  'XAU': [Color(0xFFFFE08A), Color(0xFFC9951B)],
+  'XAG': [Color(0xFFF1F3F8), Color(0xFF9AA3B5)],
+  'XPT': [Color(0xFFE9EDF5), Color(0xFF7C8AA5)],
+  'XPD': [Color(0xFFD7DCE6), Color(0xFF6E7888)],
+};
+
+Widget? _metalLogo(Inst i, double r) {
+  final b = i.sym.substring(0, 3);
+  final tag = _mTag[b];
+  final cols = _mCol[b];
+  if (tag == null || cols == null) return null;
+  return SizedBox(
+    width: r * 2,
+    height: r * 2,
+    child: Stack(clipBehavior: Clip.none, children: [
+      Container(
+        width: r * 2,
+        height: r * 2,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: cols),
+            border: Border.all(color: const Color(0x66FFFFFF), width: 1)),
+        child: Text(tag,
+            style: TextStyle(
+                fontSize: r * 0.8,
+                fontWeight: FontWeight.w900,
+                color: const Color(0xFF3A2800))),
+      ),
+      Positioned(right: -1, bottom: -1, child: _flagDot('USD', r * 0.46)),
+    ]),
+  );
+}
+
 Widget _fxLogo(Inst i, double r) {
+  final metal = _metalLogo(i, r);
+  if (metal != null) return metal;
   final base = i.sym.substring(0, 3);
   final quote = i.sym.substring(3, 6);
   final rr = r * 0.72;
