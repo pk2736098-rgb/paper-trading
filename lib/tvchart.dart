@@ -13,6 +13,9 @@ String tvSymbol(String s) {
   if (!isYahoo(s)) return 'BINANCE:$s';
   if (s.endsWith('=X')) {
     final p = s.substring(0, s.length - 2);
+        if (const ['XAUUSD', 'XAGUSD', 'XPTUSD', 'XPDUSD'].contains(p)) {
+      return 'OANDA:$p';
+    }
     return p.contains('INR') ? 'FX_IDC:$p' : 'FX:$p';
   }
   return s;
