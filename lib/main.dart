@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'common.dart';
 import 'watch.dart';
 import 'glass.dart';
-import 'chart_tab.dart';
 import 'market_page.dart';
 import 'theme_mode.dart';
 import 'home_cards.dart';
@@ -16,6 +15,8 @@ import 'portfolio_page.dart';
 import 'profile_page.dart';
 import 'keep_colors.dart';
 import 'profile_hero.dart';
+import 'chart_hub.dart';
+import 'journal.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -96,14 +97,13 @@ class _HomeState extends State<Home> {
   Widget _themeBtn() => const SizedBox(
       width: 36, height: 36, child: FittedBox(child: ThemeButton()));
 
-  Widget header(String t) => Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(t,
-                style:
-                    const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
-            _themeBtn(),
-          ]);
+  Widget header(String t, {Widget? extra}) => Row(children: [
+        Text(t,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+        if (extra != null) ...[const SizedBox(width: 12), extra],
+        const Spacer(),
+        _themeBtn(),
+      ]);
 
   Widget brandHeader() => Row(children: [
         HomeAvatar(onTap: () => setState(() => tab = 5)),
@@ -147,12 +147,6 @@ class _HomeState extends State<Home> {
         ...watchSections(context),
       ];
 
-  List<Widget> chartTab() => [
-        header('Chart'),
-        const SizedBox(height: 12),
-        const ChartTab(),
-      ];
-
   Widget _body() {
     switch (tab) {
       case 0:
@@ -166,12 +160,12 @@ class _HomeState extends State<Home> {
         return ListView(
             padding: const EdgeInsets.all(16), children: watchlist());
       case 2:
-        return ListView(
-            padding: const EdgeInsets.all(16), children: chartTab());
+        return ChartHub(header: header('Chart'));
       case 3:
         return const MarketPage();
       case 4:
-        return PortfolioPage(header: header('Portfolio'));
+        return PortfolioPage(
+            header: header('Portfolio', extra: const JournalButton()));
       default:
         return ProfilePage(header: header('Profile'));
     }
