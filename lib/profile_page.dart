@@ -9,6 +9,7 @@ import 'trade_log.dart';
 import 'watch.dart';
 import 'bonus.dart';
 import 'social.dart';
+import 'profile_hero.dart';
 
 const _gold = Color(0xFFF5C84C);
 
@@ -539,7 +540,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
 
   List<Widget> _items() => [
-        _hero(),
+        ProfileHero(onPhoto: _pickPhoto),
         _refer(),
         _tile(Icons.edit_outlined, 'Naam badlo', sub: auth.name, onTap: _rename),
         _tile(Icons.pin_outlined, 'MPIN lock',
