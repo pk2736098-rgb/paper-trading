@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'market_data.dart';
+import 'keep_colors.dart';
 
 const _domains = <String, String>{
   'LIQUIDBEES': 'nipponindiaetf.com',
@@ -261,7 +262,9 @@ class _NetLogoState extends State<NetLogo> {
   }
 
   @override
-  Widget build(BuildContext context) {
+    Widget build(BuildContext context) => KeepColors(child: _inner(context));
+
+  Widget _inner(BuildContext context) {
     if (!ok || i >= widget.urls.length) return widget.fallback;
     return Container(
       width: widget.size,
