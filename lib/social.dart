@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'auth.dart';
 import 'watch.dart' show box;
+import 'composer.dart';
 
 class Post {
   final String who, text, tag;
@@ -281,7 +282,7 @@ class _CommunityState extends State<CommunityPage> {
           builder: (context, _) {
             final posts = social.all;
             return Column(children: [
-              _composer(),
+              const PostComposer(),
               Expanded(
                 child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
