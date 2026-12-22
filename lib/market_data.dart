@@ -10,6 +10,10 @@ class Inst {
       [this.icon = '']);
 }
 
+String ySym(String s) {
+  const alias = {'XPTUSD=X': 'PL=F', 'XPDUSD=X': 'PA=F'};
+  return alias[s] ?? s;
+}
 bool isYahoo(String s) =>
     s.startsWith('^') || s.contains('.') || s.endsWith('=X');
 
@@ -192,6 +196,10 @@ const _fxPairs = <List<String>>[
   ['EURJPY', 'EUR/JPY', 'Euro / Yen', '🇪🇺🇯🇵'],
   ['GBPJPY', 'GBP/JPY', 'Pound / Yen', '🇬🇧🇯🇵'],
   ['AUDJPY', 'AUD/JPY', 'Aus Dollar / Yen', '🇦🇺🇯🇵'],
+  ['XAUUSD', 'XAU/USD', 'Gold Spot / U.S. Dollar', '🥇'],
+  ['XAGUSD', 'XAG/USD', 'Silver Spot / U.S. Dollar', '🥈'],
+  ['XPTUSD', 'XPT/USD', 'Platinum / U.S. Dollar', '⚪'],
+  ['XPDUSD', 'XPD/USD', 'Palladium / U.S. Dollar', '⚪'],
 ];
 
 final List<Inst> catalog = [
@@ -270,7 +278,7 @@ Future<List<List<dynamic>>> yahooKlines(String s, String tf) async {
     final r = await http
         .get(
             Uri.parse(
-                'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(s)}?interval=${cfg[0]}&range=${cfg[1]}'),
+                'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(ySym(s))}?interval=${cfg[0]}&range=${cfg[1]}'),
             headers: _yh)
         .timeout(const Duration(seconds: 10));
     if (r.statusCode != 200) return cached ?? <List<dynamic>>[];
@@ -390,7 +398,7 @@ class Market extends ChangeNotifier {
       final r = await http
           .get(
               Uri.parse(
-                  'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(s)}?interval=1d&range=1mo'),
+                  'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(ySym(s))}?interval=1d&range=1mo'),
               headers: _yh)
           .timeout(const Duration(seconds: 10));
       if (r.statusCode != 200) return;
