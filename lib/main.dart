@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'common.dart';
 import 'watch.dart';
 import 'glass.dart';
@@ -13,6 +14,8 @@ import 'bonus.dart';
 import 'pin_lock.dart';
 import 'portfolio_page.dart';
 import 'profile_page.dart';
+import 'keep_colors.dart';
+import 'profile_hero.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -103,30 +106,27 @@ class _HomeState extends State<Home> {
           ]);
 
   Widget brandHeader() => Row(children: [
+        HomeAvatar(onTap: () => setState(() => tab = 5)),
+        const SizedBox(width: 10),
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.workspace_premium,
-                    color: Color(0xFFE0B14A), size: 24),
-                const SizedBox(width: 6),
-                ShaderMask(
-                  blendMode: BlendMode.srcIn,
-                  shaderCallback: (r) => const LinearGradient(colors: [
-                    Color(0xFFFFFFFF),
-                    Color(0xFFF7E1A1),
-                    Color(0xFFE0B14A),
-                  ]).createShader(r),
-                  child: const Text('Paper Trading Pro Max',
-                      style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.4,
-                          color: Colors.white)),
-                ),
-              ]),
+              child: ShaderMask(
+                blendMode: BlendMode.srcIn,
+                shaderCallback: (r) => const LinearGradient(colors: [
+                  Color(0xFFFFFFFF),
+                  Color(0xFFF7E1A1),
+                  Color(0xFFE0B14A),
+                ]).createShader(r),
+                child: const Text('Paper Trading Pro Max',
+                    style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: Colors.white)),
+              ),
             ),
           ),
         ),
@@ -180,11 +180,26 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: store,
-        builder: (context, _) => ThemeShell(
-          child: Scaffold(
-            body: SafeArea(child: _body()),
-            bottomNavigationBar:
-                GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
+        builder: (context, _) => ValueListenableBuilder<bool>(
+          valueListenable: darkMode,
+          builder: (context, dark, child) =>
+              AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness:
+                  dark ? Brightness.light : Brightness.dark,
+              statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            ),
+            child: child!,
+          ),
+          child: ThemeShell(
+            child: ShellMark(
+              child: Scaffold(
+                body: SafeArea(child: _body()),
+                bottomNavigationBar: GlassNav(
+                    index: tab, onTap: (i) => setState(() => tab = i)),
+              ),
+            ),
           ),
         ),
       );
