@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'auth.dart';
 import 'glass.dart';
 import 'month_stats.dart';
 
@@ -20,6 +21,8 @@ const _mons = [
 ];
 const _gold = Color(0xFFF5C84C);
 
+bool _introPlayed = false;
+
 class FlipStatsCard extends StatefulWidget {
   const FlipStatsCard({super.key});
   @override
@@ -31,6 +34,7 @@ class _FlipStatsCardState extends State<FlipStatsCard>
   late final AnimationController c = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 420));
   bool back = false;
+  bool _touched = false;
   double drag = 0;
   double dir = 1;
   bool dirSet = false;
@@ -40,12 +44,35 @@ class _FlipStatsCardState extends State<FlipStatsCard>
   void initState() {
     super.initState();
     monthStats.load();
+    if (!_introPlayed) {
+      _introPlayed = true;
+      _intro();
+    }
   }
 
   @override
   void dispose() {
     c.dispose();
     super.dispose();
+  }
+
+  Future<void> _intro() async {
+    await Future.delayed(const Duration(milliseconds: 900));
+    while (mounted && auth.locked) {
+      await Future.delayed(const Duration(milliseconds: 300));
+    }
+    if (!mounted || _touched) return;
+    dir = 1;
+    setState(() => back = true);
+    c.animateTo(1.0,
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeInOutCubic);
+    await Future.delayed(const Duration(milliseconds: 2900));
+    if (!mounted || _touched) return;
+    setState(() => back = false);
+    c.animateTo(0.0,
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeInOutCubic);
   }
 
   void _settle() {
@@ -55,12 +82,14 @@ class _FlipStatsCardState extends State<FlipStatsCard>
   }
 
   void _toggle() {
+    _touched = true;
     dir = 1;
     setState(() => back = !back);
     _settle();
   }
 
   void _start(DragStartDetails d) {
+    _touched = true;
     drag = 0;
     dirSet = false;
   }
