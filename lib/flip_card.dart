@@ -31,14 +31,16 @@ class FlipStatsCard extends StatefulWidget {
 
 class _FlipStatsCardState extends State<FlipStatsCard>
     with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 420));
-  bool back = false;
-  bool _touched = false;
+  late final AnimationController c =
+      AnimationController.unbounded(vsync: this, value: 0.0);
+  double target = 0;
+  double base = 0;
+  int rest = 0;
   double drag = 0;
-  double dir = 1;
-  bool dirSet = false;
   double w = 360;
+  bool _touched = false;
+
+  bool get back => (target / pi).round().isOdd;
 
   @override
   void initState() {
@@ -56,62 +58,54 @@ class _FlipStatsCardState extends State<FlipStatsCard>
     super.dispose();
   }
 
-  Future<void> _intro() async {
-    await Future.delayed(const Duration(milliseconds: 900));
-    while (mounted && auth.locked) {
-      await Future.delayed(const Duration(milliseconds: 300));
-    }
-    if (!mounted || _touched) return;
-    dir = 1;
-    setState(() => back = true);
-    c.animateTo(1.0,
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeInOutCubic);
-    await Future.delayed(const Duration(milliseconds: 2900));
-    if (!mounted || _touched) return;
-    setState(() => back = false);
-    c.animateTo(0.0,
-        duration: const Duration(milliseconds: 700),
-        curve: Curves.easeInOutCubic);
+  void _go(double to, int ms, Curve curve) {
+    target = to;
+    c.animateTo(to, duration: Duration(milliseconds: ms), curve: curve);
   }
 
-  void _settle() {
-    c.animateTo(back ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic);
+  Future<void> _intro() async {
+    await Future.delayed(const Duration(milliseconds: 450));
+    while (mounted && auth.locked) {
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    if (!mounted || _touched) return;
+    setState(() => _go(pi, 430, Curves.easeInOutCubic));
+    await Future.delayed(const Duration(milliseconds: 1900));
+    if (!mounted || _touched) return;
+    setState(() => _go(0, 430, Curves.easeInOutCubic));
   }
 
   void _toggle() {
     _touched = true;
-    dir = 1;
-    setState(() => back = !back);
-    _settle();
+    setState(() =>
+        _go(((c.value / pi).round() + 1) * pi, 400, Curves.easeOutCubic));
   }
 
   void _start(DragStartDetails d) {
     _touched = true;
+    c.stop();
     drag = 0;
-    dirSet = false;
+    rest = (c.value / pi).round();
+    base = c.value;
   }
 
   void _update(DragUpdateDetails d) {
     drag += d.delta.dx;
-    if (!dirSet && drag.abs() > 2) {
-      dir = drag < 0 ? 1.0 : -1.0;
-      dirSet = true;
-    }
-    final v = cl(drag.abs() / (w * 0.7), 0.0, 1.0);
-    c.value = back ? 1.0 - v : v;
+    final dl = cl(drag / (w * 0.7), -1.0, 1.0) * pi;
+    c.value = base + dl;
   }
 
   void _end(DragEndDetails d) {
-    final v = cl(drag.abs() / (w * 0.7), 0.0, 1.0);
-    final fast = (d.primaryVelocity ?? 0).abs() > 500;
-    setState(() {
-      if (v > 0.3 || fast) back = !back;
-    });
+    final progress = (c.value - rest * pi) / pi;
+    final vx = d.primaryVelocity ?? 0.0;
+    var n = rest;
+    if (vx.abs() > 500) {
+      n += vx > 0 ? 1 : -1;
+    } else if (progress.abs() > 0.3) {
+      n += progress > 0 ? 1 : -1;
+    }
     drag = 0;
-    _settle();
+    setState(() => _go(n * pi, 380, Curves.easeOutCubic));
   }
 
   Widget _dot(bool on) => AnimatedContainer(
@@ -135,8 +129,8 @@ class _FlipStatsCardState extends State<FlipStatsCard>
             child: AnimatedBuilder(
               animation: c,
               builder: (context, _) {
-                final a = c.value * pi * dir;
-                final showBack = c.value > 0.5;
+                final a = c.value;
+                final showBack = cos(a) < 0;
                 return Transform(
                   alignment: Alignment.center,
                   transform: Matrix4.identity()
@@ -354,7 +348,7 @@ class _Back extends StatelessWidget {
         listenable: monthStats,
         builder: (context, _) {
           final s = monthStats.sum();
-          final n = DateTime.now();
+          final n = DateTime.now().subtract(const Duration(hours: 3));
           final col = s.net >= 0 ? green : red;
           return Container(
             padding: const EdgeInsets.only(bottom: 7),
