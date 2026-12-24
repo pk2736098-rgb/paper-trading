@@ -11,6 +11,7 @@ import 'bonus.dart';
 import 'social.dart';
 import 'profile_hero.dart';
 import 'month_stats.dart';
+import 'rank_page.dart';
 
 const _gold = Color(0xFFF5C84C);
 
@@ -650,7 +651,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _bigBox('Rank', 'Capital ke hisaab se top traders',
             Icons.emoji_events_rounded,
             const [Color(0xFFE0A52A), Color(0xFF6B4300)],
-            () => _open(const RankPage())),
+            () => _open(const RankBoard())),
       ]);
 
   @override
