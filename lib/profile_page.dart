@@ -10,6 +10,7 @@ import 'watch.dart';
 import 'bonus.dart';
 import 'social.dart';
 import 'profile_hero.dart';
+import 'month_stats.dart';
 
 const _gold = Color(0xFFF5C84C);
 
@@ -280,6 +281,7 @@ class _ProfilePageState extends State<ProfilePage> {
       store.reset();
       tradeLog.clearAll();
       bonus.clear();
+      monthStats.clear();
       _snack('Account reset ho gaya');
     }
   }
