@@ -10,20 +10,44 @@ class MonthSum {
   double get net => profit - loss;
 }
 
+String _two(int v) => v.toString().padLeft(2, '0');
+
 // Report ka mahina 1 tarikh subah 3 baje badalta hai
 String periodKey(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms)
       .subtract(const Duration(hours: 3));
-  return '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  return '${d.year}-${_two(d.month)}';
 }
 
 String nowKey() => periodKey(DateTime.now().millisecondsSinceEpoch);
 
+// Din subah 3 baje se shuru hota hai
+String dayKey(int ms) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms)
+      .subtract(const Duration(hours: 3));
+  return '${d.year}-${_two(d.month)}-${_two(d.day)}';
+}
+
+String todayKey() => dayKey(DateTime.now().millisecondsSinceEpoch);
+
+MonthSum sumOfArr(List<num> a) {
+  final s = MonthSum();
+  if (a.length < 5) return s;
+  s.n = a[0].toInt();
+  s.wins = a[1].toInt();
+  s.profit = a[2].toDouble();
+  s.loss = a[3].toDouble();
+  s.fees = a[4].toDouble();
+  return s;
+}
+
 class MonthStats extends ChangeNotifier {
   final List<List<num>> rows = [];
   final Map<String, List<num>> archive = {};
+  final Map<String, List<num>> days = {};
   int lastClosed = 0;
   String curKey = '';
+  String curDay = '';
   bool _on = false;
   Timer? _timer;
 
@@ -50,7 +74,19 @@ class MonthStats extends ChangeNotifier {
             archive['$k'] = [for (final x in (v as List)) x as num];
           });
         }
+        final dd = d['days'];
+        if (dd is Map) {
+          days.clear();
+          dd.forEach((k, v) {
+            days['$k'] = [for (final x in (v as List)) x as num];
+          });
+        }
       } catch (_) {}
+    }
+    if (days.isEmpty && rows.isNotEmpty) {
+      for (final r in rows) {
+        _addDay(r[0].toInt(), r[1].toDouble(), r[2].toDouble());
+      }
     }
     tradeLog.addListener(_scan);
     _scan();
@@ -68,7 +104,20 @@ class MonthStats extends ChangeNotifier {
           'cur': curKey,
           'rows': rows,
           'arch': archive,
+          'days': days,
         }));
+  }
+
+  void _addDay(int ms, double net, double fees) {
+    final a = days.putIfAbsent(dayKey(ms), () => <num>[0, 0, 0.0, 0.0, 0.0]);
+    a[0] = a[0] + 1;
+    if (net > 0) {
+      a[1] = a[1] + 1;
+      a[2] = a[2] + net;
+    } else if (net < 0) {
+      a[3] = a[3] + (-net);
+    }
+    a[4] = a[4] + fees;
   }
 
   void _scan() {
@@ -77,6 +126,7 @@ class MonthStats extends ChangeNotifier {
     for (final r in tradeLog.recs) {
       if (r.closed > lastClosed) {
         rows.add([r.closed, r.net, r.fees]);
+        _addDay(r.closed, r.net, r.fees);
         if (r.closed > newest) newest = r.closed;
         added = true;
       }
@@ -106,7 +156,7 @@ class MonthStats extends ChangeNotifier {
     return s;
   }
 
-  // Naya mahina shuru hote hi purane mahine ka report archive (Journal) me jata hai
+  // Naya mahina ya naya din shuru hote hi purana report archive me jata hai
   void _roll() {
     final now = nowKey();
     var changed = false;
@@ -129,6 +179,16 @@ class MonthStats extends ChangeNotifier {
       curKey = now;
       changed = true;
     }
+    final td = todayKey();
+    if (curDay != td) {
+      curDay = td;
+      changed = true;
+    }
+    final cut =
+        dayKey(DateTime.now().millisecondsSinceEpoch - 400 * 86400000);
+    final before = days.length;
+    days.removeWhere((k, v) => k.compareTo(cut) < 0);
+    if (days.length != before) changed = true;
     if (changed) {
       _save();
       notifyListeners();
@@ -137,8 +197,14 @@ class MonthStats extends ChangeNotifier {
 
   MonthSum sum() => _sumFor(nowKey());
 
+  MonthSum dayOf(String key) {
+    final a = days[key];
+    return a == null ? MonthSum() : sumOfArr(a);
+  }
+
   void clear() {
     rows.clear();
+    days.clear();
     lastClosed = 0;
     _save();
     notifyListeners();
