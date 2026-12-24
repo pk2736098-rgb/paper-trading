@@ -1,12 +1,12 @@
 import 'dart:convert';
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'market_data.dart';
 import 'trade_log.dart';
-import 'watch.dart' show box;
+import 'month_stats.dart';
 import 'month_reports.dart';
+import 'watch.dart' show box;
 
 const _gold = Color(0xFFF5C84C);
 const _moods = ['😄', '🙂', '😐', '😟', '😡'];
@@ -139,61 +139,13 @@ class JournalPage extends StatefulWidget {
 }
 
 class _JournalPageState extends State<JournalPage> {
+  int sel = -1;
+
   @override
   void initState() {
     super.initState();
     if (!journal.loaded) journal.load();
-  }
-
-  Widget _stat(String k, String v, [Color? c]) => Expanded(
-          child: Column(children: [
-        Text(k, style: const TextStyle(color: Color(0xFFAAB2C8), fontSize: 12)),
-        const SizedBox(height: 3),
-        FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(v,
-                style: TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.w800, color: c))),
-      ]));
-
-  Widget _stats() {
-    final rs = tradeLog.recs;
-    final net = rs.fold<double>(0, (a, r) => a + r.net);
-    final wins = rs.where((r) => r.net > 0).length;
-    final best = rs.isEmpty ? 0.0 : rs.map((r) => r.net).reduce(max);
-    final worst = rs.isEmpty ? 0.0 : rs.map((r) => r.net).reduce(min);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF2A3350), Color(0xFF0E1322)]),
-        border: Border.all(color: const Color(0x55F5C84C)),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0xAA000000), blurRadius: 12, offset: Offset(0, 8)),
-        ],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Pichhle 5 din ka hisaab',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 12),
-        Row(children: [
-          _stat('Trades', '${rs.length}'),
-          _stat('Win rate',
-              rs.isEmpty ? '-' : '${(wins / rs.length * 100).round()}%'),
-          _stat('Net P&L', money(net), tone(net)),
-        ]),
-        const SizedBox(height: 12),
-        Row(children: [
-          _stat('Best trade', money(best), tone(best)),
-          _stat('Worst trade', money(worst), tone(worst)),
-        ]),
-      ]),
-    );
+    monthStats.load();
   }
 
   Future<void> _edit([JEntry? old]) async {
@@ -369,29 +321,36 @@ class _JournalPageState extends State<JournalPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: bg,
-        appBar: AppBar(title: const Text('Journal')),
         floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _edit(),
             icon: const Icon(Icons.edit_note_rounded),
             label: const Text('Nayi entry')),
-        body: ListenableBuilder(
-          listenable: Listenable.merge([journal, tradeLog]),
-          builder: (context, _) => ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-              children: [
-                _stats(),
-                const MonthlyReports(),
-                if (journal.items.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 30),
-                      child: Center(
-                          child: Text(
-                              'Abhi koi entry nahi. Neeche "Nayi entry" dabao.\nEntry ko dabao to badlo, der tak dabao to hatao.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.grey))))
-                else
-                  for (final e in journal.items) _card(e),
-              ]),
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: journal,
+            builder: (context, _) => ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+                children: [
+                  ReportTabs(
+                      sel: sel,
+                      onSel: (i) => setState(() => sel = sel == i ? -1 : i)),
+                  const SizedBox(height: 14),
+                  if (sel == 0)
+                    const DailyReportsList()
+                  else if (sel == 1)
+                    const MonthlyReportsList()
+                  else if (journal.items.isEmpty)
+                    const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 30),
+                        child: Center(
+                            child: Text(
+                                'Abhi koi entry nahi. Neeche "Nayi entry" dabao.\nEntry ko dabao to badlo, der tak dabao to hatao.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: Colors.grey))))
+                  else
+                    for (final e in journal.items) _card(e),
+                ]),
+          ),
         ),
       );
 }
