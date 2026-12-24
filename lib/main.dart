@@ -17,6 +17,7 @@ import 'keep_colors.dart';
 import 'profile_hero.dart';
 import 'chart_hub.dart';
 import 'journal.dart';
+import 'flip_card.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -137,7 +138,7 @@ class _HomeState extends State<Home> {
   List<Widget> home() => [
         brandHeader(),
         const SizedBox(height: 6),
-        const PortfolioCard(),
+        const FlipStatsCard(),
         const HomeSections(),
       ];
 
