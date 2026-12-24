@@ -6,6 +6,7 @@ import 'common.dart';
 import 'market_data.dart';
 import 'trade_log.dart';
 import 'watch.dart' show box;
+import 'month_reports.dart';
 
 const _gold = Color(0xFFF5C84C);
 const _moods = ['😄', '🙂', '😐', '😟', '😡'];
@@ -379,6 +380,7 @@ class _JournalPageState extends State<JournalPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
               children: [
                 _stats(),
+                const MonthlyReports(),
                 if (journal.items.isEmpty)
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 30),
