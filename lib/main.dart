@@ -13,7 +13,6 @@ import 'bonus.dart';
 import 'pin_lock.dart';
 import 'portfolio_page.dart';
 import 'profile_page.dart';
-import 'keep_colors.dart';
 import 'profile_hero.dart';
 import 'chart_hub.dart';
 import 'journal.dart';
@@ -23,6 +22,7 @@ void main() {
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: bg),
+    builder: (context, child) => AppTheme(child: child!),
     home: const AppGate(),
   ));
 }
@@ -95,8 +95,7 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-  Widget _themeBtn() => const SizedBox(
-      width: 36, height: 36, child: FittedBox(child: ThemeButton()));
+  Widget _themeBtn() => const SizedBox(width: 72, height: 38, child: ThemeButton());
 
   Widget header(String t, {Widget? extra}) => Row(children: [
         Text(t,
@@ -187,14 +186,11 @@ class _HomeState extends State<Home> {
             ),
             child: child!,
           ),
-          child: ThemeShell(
-            child: ShellMark(
-              child: Scaffold(
-                body: SafeArea(child: _body()),
-                bottomNavigationBar: GlassNav(
-                    index: tab, onTap: (i) => setState(() => tab = i)),
-              ),
-            ),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            body: SafeArea(child: _body()),
+            bottomNavigationBar:
+                GlassNav(index: tab, onTap: (i) => setState(() => tab = i)),
           ),
         ),
       );
