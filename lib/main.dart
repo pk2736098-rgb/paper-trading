@@ -95,7 +95,7 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-  Widget _themeBtn() => const SizedBox(width: 72, height: 38, child: ThemeButton());
+    Widget _themeBtn() => const ThemeSlot();
 
   Widget header(String t, {Widget? extra}) => Row(children: [
         Text(t,
