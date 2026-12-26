@@ -178,10 +178,8 @@ class _HomeState extends State<Home> {
                   children: [
                     const HomeSections(),
                     // Yaha baad me ads lagenge (khali jagah)
-                    const SizedBox(height: 180),
+                    SizedBox(height: cs.maxHeight > 140 ? cs.maxHeight - 68 : 72.0),
                     _footer(),
-                    SizedBox(
-                        height: cs.maxHeight > 64 ? cs.maxHeight - 64 : 0.0),
                   ],
                 ),
               ),
