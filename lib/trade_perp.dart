@@ -458,7 +458,9 @@ class _PerpState extends State<PerpTradePage> {
           const SizedBox(width: 6),
           Padding(padding: const EdgeInsets.only(top: 7), child: _levBox(200)),
           const SizedBox(width: 6),
-          Padding(padding: const EdgeInsets.only(top: 7), child: _levBox(500)),
+                    Padding(padding: const EdgeInsets.only(top: 7), child: _levBox(500)),
+          const SizedBox(width: 6),
+          Padding(padding: const EdgeInsets.only(top: 7), child: _levBox(1000)),
         ]),
       ]),
     );
