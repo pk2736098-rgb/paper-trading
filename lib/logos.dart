@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'common.dart';
 import 'market_data.dart';
 import 'keep_colors.dart';
+import 'keys.dart';
 
 const _domains = <String, String>{
   'LIQUIDBEES': 'nipponindiaetf.com',
@@ -146,6 +147,15 @@ const _palette = [
   Color(0xFF2B8A3E),
 ];
 
+List<String> _logoUrls(String d) => [
+      if (logoDevKey.isNotEmpty)
+        'https://img.logo.dev/$d?token=$logoDevKey&size=128&format=png',
+      'https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://$d&size=256',
+      'https://www.google.com/s2/favicons?domain=$d&sz=128',
+      'https://favicon.im/$d?larger=true',
+      'https://icon.horse/icon/$d',
+    ];
+
 Widget _badge(String t, Color c, double r) {
   final len = t.length;
   final fs = r * (len <= 2 ? 0.72 : (len == 3 ? 0.56 : 0.44));
@@ -168,12 +178,13 @@ Widget _badge(String t, Color c, double r) {
   );
 }
 
-// Sirf sharp logo dikhata hai. Dhundla (chhota) mila to agla link, aakhir me fallback.
+// Sirf sharp logo dikhata hai. Chhota mila to agla link, aakhir me fallback.
 class NetLogo extends StatefulWidget {
   final List<String> urls;
   final double size, pad;
   final int minPx;
   final Widget fallback;
+  final Widget? corner;
   final Color? bg;
   const NetLogo({
     super.key,
@@ -183,6 +194,7 @@ class NetLogo extends StatefulWidget {
     this.bg,
     this.pad = 0,
     this.minPx = 0,
+    this.corner,
   });
   @override
   State<NetLogo> createState() => _NetLogoState();
@@ -262,11 +274,11 @@ class _NetLogoState extends State<NetLogo> {
   }
 
   @override
-    Widget build(BuildContext context) => KeepColors(child: _inner(context));
+  Widget build(BuildContext context) => KeepColors(child: _inner(context));
 
   Widget _inner(BuildContext context) {
     if (!ok || i >= widget.urls.length) return widget.fallback;
-    return Container(
+    final logo = Container(
       width: widget.size,
       height: widget.size,
       padding: EdgeInsets.all(widget.pad),
@@ -275,6 +287,15 @@ class _NetLogoState extends State<NetLogo> {
           child: Image.network(widget.urls[i],
               fit: BoxFit.cover,
               errorBuilder: (c, e, st) => widget.fallback)),
+    );
+    if (widget.corner == null) return logo;
+    return SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Stack(clipBehavior: Clip.none, children: [
+        logo,
+        Positioned(right: -3, bottom: -3, child: widget.corner!),
+      ]),
     );
   }
 }
@@ -336,21 +357,28 @@ Widget? _metalLogo(Inst i, double r) {
       Container(
         width: r * 2,
         height: r * 2,
-        alignment: Alignment.center,
+        alignment: const Alignment(-0.12, -0.12),
         decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: cols),
-            border: Border.all(color: const Color(0x66FFFFFF), width: 1)),
+            border: Border.all(color: const Color(0x88FFFFFF), width: 1.2),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x55000000),
+                  blurRadius: 3,
+                  offset: Offset(0, 2))
+            ]),
         child: Text(tag,
             style: TextStyle(
-                fontSize: r * 0.8,
+                fontSize: r * 0.72,
                 fontWeight: FontWeight.w900,
                 color: const Color(0xFF3A2800))),
       ),
-      Positioned(right: -1, bottom: -1, child: _flagDot('USD', r * 0.46)),
+      Positioned(
+          right: -r * 0.12, bottom: -r * 0.12, child: _flagDot('USD', r * 0.34)),
     ]),
   );
 }
@@ -371,10 +399,33 @@ Widget _fxLogo(Inst i, double r) {
   );
 }
 
+Widget _idxLogo(Inst i, double r) {
+  final tag = _idxTag[i.sym] ?? 'IDX';
+  final d = i.sym == '^BSESN' ? 'bseindia.com' : 'nseindia.com';
+  return NetLogo(
+    urls: _logoUrls(d),
+    size: r * 2,
+    pad: r * 0.14,
+    bg: const Color(0xFFF2F4F8),
+    minPx: 48,
+    fallback: _badge(tag, const Color(0xFF1D4ED8), r),
+    corner: Container(
+      padding: EdgeInsets.symmetric(horizontal: r * 0.28, vertical: r * 0.08),
+      decoration: BoxDecoration(
+          color: const Color(0xFF1D4ED8),
+          borderRadius: BorderRadius.circular(r),
+          border: Border.all(color: const Color(0xFF0A0D16), width: 1.2)),
+      child: Text(tag,
+          style: TextStyle(
+              fontSize: r * 0.4,
+              fontWeight: FontWeight.w800,
+              color: Colors.white)),
+    ),
+  );
+}
+
 Widget _inLogo(Inst i, double r) {
-  if (i.group == 'Indices') {
-    return _badge(_idxTag[i.sym] ?? 'IDX', const Color(0xFF1D4ED8), r);
-  }
+  if (i.group == 'Indices') return _idxLogo(i, r);
   final txt = (i.icon.isNotEmpty ? i.icon : i.title).toUpperCase();
   final two = txt.substring(0, min(2, txt.length));
   final p = _palette[
@@ -383,15 +434,11 @@ Widget _inLogo(Inst i, double r) {
   final d = _domains[i.title];
   if (d == null) return fb;
   return NetLogo(
-    urls: [
-      'https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://$d&size=256',
-      'https://www.google.com/s2/favicons?domain=$d&sz=256',
-      'https://favicon.im/$d?larger=true',
-    ],
+    urls: _logoUrls(d),
     size: r * 2,
     pad: r * 0.16,
     bg: const Color(0xFFF2F4F8),
-    minPx: 80,
+    minPx: 48,
     fallback: fb,
   );
 }
