@@ -8,7 +8,7 @@ const coins = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT'
 //const coins = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'BNBUSDT', 'DOGEUSDT', 'XRPUSDT', 'ADAUSDT', 'PAXGUSDT'];
 const host = 'data-api.binance.vision';
 const start = 10000.0;
-const fee = 0.0005;
+const fee = 0.0003;
 const green = Color(0xFF22C55E), red = Color(0xFFEF4444);
 const bg = Color(0xFF0A0D16), card = Color(0xFF131722);
 const blue = Color(0xFF4F8CFF), gold = Color(0xFFF0B64B);
