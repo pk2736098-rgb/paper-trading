@@ -134,7 +134,7 @@ class _HomeState extends State<Home> {
         _themeBtn(),
       ]);
 
-  // Sabse neeche ka "PT Pro Max"
+  // Sabse neeche ka "PT Pro Max" (fixed, scroll me upar nahi jata)
   Widget _footer() => Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 18),
         child: Center(
@@ -158,7 +158,8 @@ class _HomeState extends State<Home> {
         ),
       );
 
-  // Upar ka hissa fixed, neeche ka hissa scroll hota hai
+  // Upar ka hissa fixed. Beech ka hissa scroll hota hai aur poora upar chhup sakta hai.
+  // Sabse neeche PT Pro Max fixed.
   Widget _homeTab() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(children: [
@@ -168,27 +169,18 @@ class _HomeState extends State<Home> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, cs) => SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: cs.maxHeight),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            HomeSections(),
-                            // Yaha baad me ads lagenge (khali jagah)
-                            SizedBox(height: 180),
-                          ]),
-                      _footer(),
-                    ],
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const HomeSections(),
+                    // Yaha baad me ads lagenge (khali jagah)
+                    SizedBox(height: cs.maxHeight),
+                  ],
                 ),
               ),
             ),
           ),
+          _footer(),
         ]),
       );
 
