@@ -11,7 +11,8 @@ import 'perp_widgets.dart';
 
 class PerpTradePage extends StatefulWidget {
   final String symbol;
-  const PerpTradePage(this.symbol, {super.key});
+  final bool startLong;
+  const PerpTradePage(this.symbol, {super.key, this.startLong = true});
   @override
   State<PerpTradePage> createState() => _PerpState();
 }
@@ -39,6 +40,7 @@ class _PerpState extends State<PerpTradePage> {
   void initState() {
     super.initState();
     sym = widget.symbol;
+    long = widget.startLong;
     market.start();
     market.quoteNow(sym);
     Future.microtask(_depth);
