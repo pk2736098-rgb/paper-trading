@@ -12,6 +12,7 @@ import 'social.dart';
 import 'profile_hero.dart';
 import 'month_stats.dart';
 import 'rank_page.dart';
+import 'pin_flow.dart';
 
 const _gold = Color(0xFFF5C84C);
 
@@ -214,7 +215,16 @@ class _ProfilePageState extends State<ProfilePage> {
             ));
   }
 
-  Future<void> _setPin() async {
+    Future<void> _setPin() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                PinFlowPage(auth.pinSet ? PinMode.change : PinMode.set)));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _oldSetPin() async {
     if (auth.pinSet) {
       final old = await _askPin('Purana MPIN');
       if (!mounted || old == null) return;
@@ -235,7 +245,13 @@ class _ProfilePageState extends State<ProfilePage> {
     _snack(e ?? 'MPIN chalu ho gaya');
   }
 
-  Future<void> _offPin() async {
+    Future<void> _offPin() async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => const PinFlowPage(PinMode.off)));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _oldOffPin() async {
     final old = await _askPin('MPIN dalo');
     if (!mounted || old == null) return;
     if (!auth.checkPin(old)) {
