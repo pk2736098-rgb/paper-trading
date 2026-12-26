@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 const lkBlue = Color(0xFF3556E0);
 const lkGreen = Color(0xFF2DCB84);
+const lkRed = Color(0xFFE5484D);
 
 class LockPainter extends CustomPainter {
-  final double idle, spin, open;
+  final double idle, spin, open, bad, dx;
   final bool checking;
-  LockPainter(this.idle, this.spin, this.open, this.checking);
+  LockPainter(this.idle, this.spin, this.open, this.checking,
+      [this.bad = 0.0, this.dx = 0.0]);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -20,7 +22,9 @@ class LockPainter extends CustomPainter {
         Rect.fromLTWH(cx - bodyW / 2, bodyTop, bodyW, bodyH),
         const Radius.circular(28));
     final bc = Offset(cx, bodyTop + bodyH / 2);
-    final accent = Color.lerp(lkBlue, lkGreen, e)!;
+    final accent = Color.lerp(Color.lerp(lkBlue, lkGreen, e)!, lkRed, bad)!;
+    canvas.save();
+    canvas.translate(dx, 0);
 
     // hara glow (unlock par)
     if (e > 0) {
@@ -34,18 +38,31 @@ class LockPainter extends CustomPainter {
             ]).createShader(Rect.fromCircle(center: bc, radius: 160)));
     }
 
+    // galat MPIN par laal glow
+    if (bad > 0) {
+      canvas.drawCircle(
+          bc,
+          170,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              lkRed.withOpacity(0.38 * bad),
+              lkRed.withOpacity(0.0)
+            ]).createShader(Rect.fromCircle(center: bc, radius: 170)));
+    }
+
     // gol ring
     for (var i = 0; i < 3; i++) {
       final ph = (idle + i / 3) % 1.0;
       final r = 80.0 + i * 30 + sin(ph * 2 * pi) * 3;
-      final base = Color.lerp(const Color(0xFFB4BCDA), lkGreen, e)!;
+      final base = Color.lerp(
+          Color.lerp(const Color(0xFFB4BCDA), lkGreen, e)!, lkRed, bad)!;
       canvas.drawCircle(
           bc,
           r,
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1
-            ..color = base.withOpacity(0.32 - i * 0.07 + 0.12 * e));
+            ..color = base.withOpacity(0.32 - i * 0.07 + 0.12 * e + 0.2 * bad));
     }
 
     // unlock par failne wala ring
@@ -171,6 +188,9 @@ class LockPainter extends CustomPainter {
               end: Alignment.bottomCenter,
               colors: [Color(0x00B9C1DC), Color(0x59B9C1DC)]).createShader(band));
     canvas.restore();
+    if (bad > 0) {
+      canvas.drawRRect(bodyRect, Paint()..color = lkRed.withOpacity(0.2 * bad));
+    }
     canvas.drawRRect(
         bodyRect.deflate(1.2),
         Paint()
@@ -202,7 +222,9 @@ class LockPainter extends CustomPainter {
           ..color = const Color(0xFFD3D9EB));
     final ringRect = Rect.fromCircle(center: kc, radius: 24);
     final rot = checking ? spin * 2 * pi : e * pi / 2;
-    final ringCol = checking ? lkBlue : Color.lerp(const Color(0xFFC1C9E2), lkGreen, e)!;
+    final ringCol = checking
+        ? lkBlue
+        : Color.lerp(Color.lerp(const Color(0xFFC1C9E2), lkGreen, e)!, lkRed, bad)!;
     final ringPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4.2
@@ -220,7 +242,11 @@ class LockPainter extends CustomPainter {
         RRect.fromRectAndRadius(
             Rect.fromCenter(center: Offset.zero, width: 9, height: 28),
             const Radius.circular(4.5)),
-        Paint()..color = Color.lerp(const Color(0xFF1A1C28), const Color(0xFF0D5C3F), e)!);
+        Paint()
+          ..color = Color.lerp(
+              Color.lerp(const Color(0xFF1A1C28), const Color(0xFF0D5C3F), e)!,
+              const Color(0xFF9B1C23),
+              bad)!);
     canvas.restore();
 
     // LED
@@ -233,6 +259,7 @@ class LockPainter extends CustomPainter {
           ..color = accent.withOpacity(0.18 + 0.18 * pulse)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     canvas.drawCircle(led, 5.5, Paint()..color = accent);
+    canvas.restore();
   }
 
   @override
