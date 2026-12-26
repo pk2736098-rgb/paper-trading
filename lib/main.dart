@@ -134,32 +134,36 @@ class _HomeState extends State<Home> {
         _themeBtn(),
       ]);
 
-  // Sabse neeche ka "PT Pro Max" (fixed, scroll me upar nahi jata)
-  Widget _footer() => Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 18),
-        child: Center(
-          child: ShaderMask(
-            blendMode: BlendMode.srcIn,
-            shaderCallback: (r) => const LinearGradient(colors: [
-              Color(0xFFF7E1A1),
-              Color(0xFFE0B14A),
-            ]).createShader(r),
-            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.workspace_premium, size: 18, color: Colors.white),
-              SizedBox(width: 6),
-              Text('PT Pro Max',
-                  style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 2.2,
-                      color: Colors.white)),
-            ]),
+  // "PT Pro Max" scroll ke andar, sabse aakhir me
+  Widget _footer() => SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 18),
+          child: Center(
+            child: ShaderMask(
+              blendMode: BlendMode.srcIn,
+              shaderCallback: (r) => const LinearGradient(colors: [
+                Color(0xFFF7E1A1),
+                Color(0xFFE0B14A),
+              ]).createShader(r),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.workspace_premium, size: 18, color: Colors.white),
+                SizedBox(width: 6),
+                Text('PT Pro Max',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2.2,
+                        color: Colors.white)),
+              ]),
+            ),
           ),
         ),
       );
 
-  // Upar ka hissa fixed. Beech ka hissa scroll hota hai aur poora upar chhup sakta hai.
-  // Sabse neeche PT Pro Max fixed.
+  // Upar ka hissa fixed. Neeche ka hissa scroll hota hai:
+  // sections, phir ads ki khali jagah, phir PT Pro Max.
+  // Aakhir tak scroll karne par PT Pro Max Total value box ke neeche aa jata hai.
   Widget _homeTab() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(children: [
@@ -174,13 +178,15 @@ class _HomeState extends State<Home> {
                   children: [
                     const HomeSections(),
                     // Yaha baad me ads lagenge (khali jagah)
-                    SizedBox(height: cs.maxHeight),
+                    const SizedBox(height: 180),
+                    _footer(),
+                    SizedBox(
+                        height: cs.maxHeight > 64 ? cs.maxHeight - 64 : 0.0),
                   ],
                 ),
               ),
             ),
           ),
-          _footer(),
         ]),
       );
 
