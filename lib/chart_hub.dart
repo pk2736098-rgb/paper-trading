@@ -73,9 +73,7 @@ class _ChartHubState extends State<ChartHub> {
   Widget _body() {
     if (ix == 1) return const FutureChain();
     if (ix == 2) return const LiveOptionChain();
-    return ListView(
-        padding: const EdgeInsets.only(bottom: 16),
-        children: const [ChartTab()]);
+    return const ChartTab();
   }
 
   @override
