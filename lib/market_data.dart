@@ -11,7 +11,12 @@ class Inst {
 }
 
 String ySym(String s) {
-  const alias = {'XPTUSD=X': 'PL=F', 'XPDUSD=X': 'PA=F'};
+  const alias = {
+    'XAUUSD=X': 'GC=F',
+    'XAGUSD=X': 'SI=F',
+    'XPTUSD=X': 'PL=F',
+    'XPDUSD=X': 'PA=F',
+  };
   return alias[s] ?? s;
 }
 bool isYahoo(String s) =>
