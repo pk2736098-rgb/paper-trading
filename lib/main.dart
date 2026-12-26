@@ -95,7 +95,7 @@ class _HomeState extends State<Home> {
     super.dispose();
   }
 
-    Widget _themeBtn() => const ThemeSlot();
+  Widget _themeBtn() => const ThemeSlot();
 
   Widget header(String t, {Widget? extra}) => Row(children: [
         Text(t,
@@ -134,12 +134,63 @@ class _HomeState extends State<Home> {
         _themeBtn(),
       ]);
 
-  List<Widget> home() => [
-        brandHeader(),
-        const SizedBox(height: 6),
-        const FlipStatsCard(),
-        const HomeSections(),
-      ];
+  // Sabse neeche ka "PT Pro Max"
+  Widget _footer() => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 18),
+        child: Center(
+          child: ShaderMask(
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (r) => const LinearGradient(colors: [
+              Color(0xFFF7E1A1),
+              Color(0xFFE0B14A),
+            ]).createShader(r),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.workspace_premium, size: 18, color: Colors.white),
+              SizedBox(width: 6),
+              Text('PT Pro Max',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2.2,
+                      color: Colors.white)),
+            ]),
+          ),
+        ),
+      );
+
+  // Upar ka hissa fixed, neeche ka hissa scroll hota hai
+  Widget _homeTab() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(children: [
+          brandHeader(),
+          const SizedBox(height: 6),
+          const FlipStatsCard(),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, cs) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: cs.maxHeight),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            HomeSections(),
+                            // Yaha baad me ads lagenge (khali jagah)
+                            SizedBox(height: 180),
+                          ]),
+                      _footer(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      );
 
   List<Widget> watchlist() => [
         header('Watchlist'),
@@ -150,12 +201,7 @@ class _HomeState extends State<Home> {
   Widget _body() {
     switch (tab) {
       case 0:
-        return SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: home()),
-        );
+        return _homeTab();
       case 1:
         return ListView(
             padding: const EdgeInsets.all(16), children: watchlist());
