@@ -1,3 +1,2 @@
-// Logo.dev ka publishable key (pk_SKNiDWMITVStNJOTUa0ngw) yaha quotes ke andar daalo.
-// Khali rakhoge to logo dusre free sources se aayenge.
-const String logoDevKey = '';
+// Logo.dev publishable key (client side ke liye hi bana hota hai).
+const String logoDevKey = 'pk_SKNiDWMITVStNJOTUa0ngw';
