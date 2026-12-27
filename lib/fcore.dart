@@ -67,7 +67,7 @@ class Geo {
   late double w, mainH, step, start, hi, lo;
 
   Geo(this.size, this.data, this.visible, this.offset, this.subs,
-      {this.vz = 1.0, this.vc = 0.0}) {
+      {this.vz = 1.0, this.vc = 0.0, double? anchor}) {
     w = size.width - axisW;
     mainH = size.height - timeH - subs * subH;
     step = w / visible;
@@ -88,10 +88,12 @@ class Geo {
     lo = l - pad;
     if (vz != 1.0 || vc != 0.0) {
       final r = hi - lo;
-      final mid = (hi + lo) / 2 + vc * r;
-      final half = r / 2 / vz;
-      hi = mid + half;
-      lo = mid - half;
+      final pa = min(max(anchor ?? (hi + lo) / 2, lo), hi);
+      final f = (hi - pa) / r;
+      final rr = r / vz;
+      final nh = pa + f * rr + vc * r;
+      hi = nh;
+      lo = nh - rr;
     }
   }
 

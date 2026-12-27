@@ -160,7 +160,10 @@ class _FullChartState extends State<FullChartPage> {
 
   List<Candle> get _shown => type == 'ha' ? heikin(candles) : candles;
   int get _subs => (rsi ? 1 : 0) + (macd ? 1 : 0);
-  Geo _geo() => Geo(_size, _shown, visible, offset, _subs, vz: vz, vc: vc);
+  Geo _geo() => Geo(_size, _shown, visible, offset, _subs,
+      vz: vz,
+      vc: vc,
+      anchor: store.price[sym] ?? (candles.isNotEmpty ? candles.last.c : null));
 
   void _snack(String m) {
     if (!mounted) return;
