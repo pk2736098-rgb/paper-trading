@@ -8,6 +8,7 @@ import 'market_data.dart';
 import 'tvchart.dart';
 import 'watch.dart';
 import 'perp_widgets.dart';
+import 'limit_ui.dart';
 
 class PerpTradePage extends StatefulWidget {
   final String symbol;
@@ -22,6 +23,8 @@ class _PerpState extends State<PerpTradePage> {
   bool long = true;
   int lev = 10;
   bool tpsl = false;
+  bool isLimit = false;
+  final limCtl = TextEditingController();
   bool info = false;
   int tabIx = 0;
   final qtyCtl = TextEditingController();
@@ -58,6 +61,7 @@ class _PerpState extends State<PerpTradePage> {
     qtyCtl.dispose();
     slCtl.dispose();
     tpCtl.dispose();
+    limCtl.dispose();
     super.dispose();
   }
 
@@ -112,6 +116,7 @@ class _PerpState extends State<PerpTradePage> {
   void _setSym(String s) {
     setState(() {
       sym = s;
+      limCtl.clear();
       asks = [];
       bids = [];
     });
@@ -138,7 +143,7 @@ class _PerpState extends State<PerpTradePage> {
       cat == 'crypto' ? v.toStringAsFixed(3) : v.toStringAsFixed(0);
 
   void _fill(double f) {
-    final p = px;
+    final p = (isLimit ? double.tryParse(limCtl.text.trim()) : null) ?? px;
     if (p <= 0) return;
     final maxNotional = store.cash / (1 / lev + fee);
     final dec = _dec();
@@ -190,7 +195,7 @@ class _PerpState extends State<PerpTradePage> {
                     'Bhav: ${isYahoo(sym) ? 'Yahoo Finance (late ho sakta hai)' : 'Binance (live)'}'),
                 const SizedBox(height: 8),
                 const Text(
-                    'Ye paper trading hai: nakli paisa, asli bhav. Fee 0.05%, funding nahi lagta.',
+                    'Ye paper trading hai: nakli paisa, asli bhav. Fee 0.03%, funding nahi lagta.',
                     style: TextStyle(color: pSoft)),
               ]),
         ),
@@ -205,13 +210,15 @@ class _PerpState extends State<PerpTradePage> {
       _snack('Bhav abhi aaya nahi, thoda ruko');
       return;
     }
-    final msg = store.open(
-        sym,
-        long,
-        q,
-        lev,
-        tpsl ? double.tryParse(slCtl.text.trim()) : null,
-        tpsl ? double.tryParse(tpCtl.text.trim()) : null);
+    final sl = tpsl ? double.tryParse(slCtl.text.trim()) : null;
+    final tp = tpsl ? double.tryParse(tpCtl.text.trim()) : null;
+    if (isLimit) {
+      final lp = double.tryParse(limCtl.text.trim()) ?? 0.0;
+      _snack(store.placeLimit(sym, long, q, lev, lp, sl, tp));
+      setState(() => tabIx = 1);
+      return;
+    }
+    final msg = store.open(sym, long, q, lev, sl, tp);
     _snack(msg);
     setState(() => tabIx = 0);
   }
@@ -638,7 +645,7 @@ class _PerpState extends State<PerpTradePage> {
       );
 
   Widget _panelCol() {
-    final p = px;
+    final p = (isLimit ? double.tryParse(limCtl.text.trim()) : null) ?? px;
     final q = double.tryParse(qtyCtl.text.trim()) ?? 0.0;
     final notional = q * p;
     final margin = notional / lev;
@@ -658,7 +665,19 @@ class _PerpState extends State<PerpTradePage> {
         ]),
       ),
       const SizedBox(height: 10),
-      GestureDetector(
+      orderTypeBar(
+          isLimit: isLimit,
+          ctl: limCtl,
+          px: px,
+          onChange: (v) => setState(() {
+                isLimit = v;
+                if (v && limCtl.text.isEmpty && px > 0) {
+                  limCtl.text = priceText(px);
+                }
+              }),
+          onText: () => setState(() {})),
+      if (false)
+        GestureDetector(
         onTap: () => _snack('Limit order jald aayega, abhi sirf Market'),
         child: Container(
           height: 46,
@@ -716,7 +735,8 @@ class _PerpState extends State<PerpTradePage> {
         ),
       ),
       if (info) ...[
-        pInfoRow('Entry (market)', p > 0 ? fmtPrice(sym, p) : '--'),
+        pInfoRow(isLimit ? 'Entry (limit)' : 'Entry (market)',
+            p > 0 ? fmtPrice(sym, p) : '--'),
         pInfoRow('Notional', money(notional)),
         pInfoRow('Margin', money(margin)),
         pInfoRow('Fee', money(feeAmt)),
@@ -799,7 +819,9 @@ class _PerpState extends State<PerpTradePage> {
       final p = store.pos[sym];
       return p == null ? pEmpty('No open position') : _posCard(p);
     }
-    if (tabIx == 1) return pEmpty('No open orders');
+    if (tabIx == 1) {
+      return ordersList(sym, (id) => _snack(store.cancelOrder(id)));
+    }
     final hs = [
       for (final h in store.history)
         if (h.contains(name(sym))) h
@@ -846,7 +868,7 @@ class _PerpState extends State<PerpTradePage> {
                     padding: const EdgeInsets.only(left: 14),
                     child: Row(children: [
                       _tab('Position', 0),
-                      _tab('Open Orders (0)', 1),
+                      _tab('Open Orders (${store.orders.length})', 1),
                       _tab('History', 2),
                     ]),
                   ),
