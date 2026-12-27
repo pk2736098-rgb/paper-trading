@@ -436,10 +436,10 @@ class FChartPainter extends CustomPainter {
     _text(
         canvas,
         '$symbol  O ${priceText(hc.o)}  H ${priceText(hc.h)}  L ${priceText(hc.l)}  C ${priceText(hc.c)}  ${chp >= 0 ? '+' : ''}${chp.toStringAsFixed(2)}%',
-        const Offset(8, 4),
+        const Offset(72, 4),
         col: hcol,
         size: 12);
-    _text(canvas, 'Vol ${hc.v.toStringAsFixed(2)}', const Offset(8, 21));
+    _text(canvas, 'Vol ${hc.v.toStringAsFixed(2)}', const Offset(72, 21));
   }
 
   void _rsiPane(Canvas canvas, Geo g, List<double> closes, int k, int a, int b) {

@@ -232,6 +232,18 @@ class _FullChartState extends State<FullChartPage> {
         SimpleDialogOption(
             onPressed: () {
               Navigator.pop(dc);
+              _undo();
+            },
+            child: const Text('Undo (pichli drawing)')),
+        SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dc);
+              _redo();
+            },
+            child: const Text('Redo')),
+        SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dc);
               _clearAll();
             },
             child: const Text('Saare drawings')),
@@ -554,35 +566,56 @@ class _FullChartState extends State<FullChartPage> {
       );
 
   Widget _topBar(double price, double chg) => Container(
-        height: 46,
+        height: 50,
         color: const Color(0xFF12151C),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
+        child: Row(children: [
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 58,
+            child: IconButton(
+                padding: EdgeInsets.zero,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => Navigator.pop(context)),
-            PopupMenuButton<String>(
-              onSelected: _setSym,
-              itemBuilder: (c) => [
-                for (final s in coins) PopupMenuItem(value: s, child: Text(s)),
-              ],
-              child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Row(children: [
-                    Text(quoteLabel(sym),
-                        style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const Icon(Icons.arrow_drop_down),
-                  ])),
-            ),
-            Text(priceText(price),
-                style: TextStyle(
-                    color: tone(chg),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15)),
-            Text(' ${chg >= 0 ? '+' : ''}${chg.toStringAsFixed(2)}%',
-                style: TextStyle(color: tone(chg), fontSize: 12)),
-            const SizedBox(width: 10),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                PopupMenuButton<String>(
+                  onSelected: _setSym,
+                  itemBuilder: (c) => [
+                    for (final s in coins)
+                      PopupMenuItem(value: s, child: Text(s)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Text(quoteLabel(sym),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold)),
+                            const Icon(Icons.arrow_drop_down),
+                          ]),
+                          Text.rich(TextSpan(children: [
+                            TextSpan(
+                                text: priceText(price),
+                                style: TextStyle(
+                                    color: tone(chg),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13)),
+                            TextSpan(
+                                text:
+                                    ' ${chg >= 0 ? '+' : ''}${chg.toStringAsFixed(2)}%',
+                                style:
+                                    TextStyle(color: tone(chg), fontSize: 11)),
+                          ])),
+                        ]),
+                  ),
+                ),
+                const SizedBox(width: 10),
             for (final t in frames) _tfChip(t),
             PopupMenuButton<String>(
               icon: const Icon(Icons.bar_chart),
@@ -596,12 +629,14 @@ class _FullChartState extends State<FullChartPage> {
                 icon: const Icon(Icons.functions), onPressed: _indicatorSheet),
             IconButton(
                 icon: const Icon(Icons.screen_rotation), onPressed: _rotate),
-            const SizedBox(width: 6),
-            _tradeBtn('SELL', false, red),
-            _tradeBtn('BUY', true, green),
-            const SizedBox(width: 10),
-          ]),
-        ),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _tradeBtn('Short', false, red),
+          _tradeBtn('Long', true, green),
+          const SizedBox(width: 10),
+        ]),
       );
 
   Widget _tools() => ToolRail(
@@ -612,7 +647,7 @@ class _FullChartState extends State<FullChartPage> {
         stay: stay,
         lock: lockD,
         hide: hideD,
-        maxH: max(120.0, _size.height - 44),
+        maxH: max(120.0, _size.height - Geo.timeH - 10),
         onTool: _pick,
         onFav: _toggleFav,
         onZoom: _zoomIn,
@@ -621,8 +656,6 @@ class _FullChartState extends State<FullChartPage> {
         onLock: () => setState(() => lockD = !lockD),
         onHide: () => setState(() => hideD = !hideD),
         onTrash: _trashMenu,
-        onUndo: _undo,
-        onRedo: _redo,
         onFavs: () => showFavDialog(context, favs, tool, _pick),
         onLayers: () => showLayersDialog(context, drawings, (i) {
           setState(() => drawings.removeAt(i));
@@ -772,7 +805,7 @@ class _FullChartState extends State<FullChartPage> {
                   (candles.isNotEmpty ? candles.last.c : 0.0);
               final chg = store.change[sym] ?? 0.0;
               final pos = store.pos[sym];
-              return Column(children: [
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 _topBar(live, chg),
                 Expanded(
                   child: Stack(children: [
@@ -821,10 +854,11 @@ class _FullChartState extends State<FullChartPage> {
                     ),
                     Positioned(
                       left: 4,
-                      top: 36,
+                      top: 4,
                       child: ConstrainedBox(
                           constraints: BoxConstraints(
-                              maxHeight: max(120.0, _size.height - 44)),
+                              maxHeight:
+                                  max(120.0, _size.height - Geo.timeH - 10)),
                           child: _tools()),
                     ),
                     if (pos != null)
