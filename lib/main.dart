@@ -51,7 +51,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused && !auth.suppressLock) auth.lockNow();
+        // MPIN sirf app poori band hokar khulne par poochha jata hai
   }
 
   @override
