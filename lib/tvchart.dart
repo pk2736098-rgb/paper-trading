@@ -7,7 +7,7 @@ import 'market_data.dart';
 import 'fchart.dart';
 
 // NSE/BSE ka data TradingView ke free widget me nahi milta, isliye apna chart
-bool ownChartFor(String s) => isYahoo(s) && !s.endsWith('=X');
+bool ownChartFor(String s) => true;
 
 String tvSymbol(String s) {
   if (!isYahoo(s)) return 'BINANCE:$s';

@@ -18,6 +18,7 @@ class FChartPainter extends CustomPainter {
   final Drawing? draft;
   final Offset? cross;
   final Pos? position;
+  final List<LimitOrder> orders;
   final List<void Function()> _tags = [];
 
   FChartPainter({
@@ -37,6 +38,7 @@ class FChartPainter extends CustomPainter {
     required this.draft,
     required this.cross,
     required this.position,
+    this.orders = const [],
   });
 
   void _text(Canvas canvas, String t, Offset o,
@@ -292,6 +294,22 @@ class FChartPainter extends CustomPainter {
       final tp = ps.tp;
       if (tp != null) level(tp, green, green, 'TP');
       level(liqP, Colors.orange, Colors.orange, 'LIQ');
+    }
+
+    for (final o in orders) {
+      final y = g.yOf(o.price);
+      if (y < -4 || y > mh + 4) continue;
+      final col = o.long ? green : red;
+      _dash(canvas, Offset(0, y), Offset(w, y),
+          Paint()
+            ..color = col
+            ..strokeWidth = 1.3);
+      _text(canvas,
+          'LIMIT ${o.long ? 'LONG' : 'SHORT'} ${o.lev}x  ${o.qty.toStringAsFixed(4)}',
+          Offset(60, y - 15),
+          col: Colors.white, back: col);
+      _tags.add(() => _text(canvas, priceText(o.price), Offset(w + 4, y - 6),
+          col: Colors.white, back: col));
     }
 
     final lp = last > 0 ? last : data.last.c;

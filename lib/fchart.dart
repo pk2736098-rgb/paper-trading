@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 import 'fcore.dart';
 import 'fpaint.dart';
+import 'trade_perp.dart';
 
 const _types = {
   'candle': 'Candles',
@@ -307,7 +308,10 @@ class _FullChartState extends State<FullChartPage> {
                 backgroundColor: c,
                 minimumSize: const Size(64, 34),
                 padding: const EdgeInsets.symmetric(horizontal: 12)),
-            onPressed: () => _tradeDialog(long),
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => PerpTradePage(sym, startLong: long))),
             child: Text(label)),
       );
 
@@ -579,6 +583,10 @@ class _FullChartState extends State<FullChartPage> {
                               draft: draft,
                               cross: cross,
                               position: pos,
+                              orders: [
+                                for (final o in store.orders)
+                                  if (o.sym == sym) o
+                              ],
                             ),
                           ),
                         );
