@@ -210,9 +210,9 @@ class _FullChartState extends State<FullChartPage> {
     _startPt = d.localFocalPoint;
     _zone = 'body';
     if (d.pointerCount == 1 && _size.width > 120) {
-      if (d.localFocalPoint.dx > _size.width - Geo.axisW) {
+      if (d.localFocalPoint.dx > _size.width - Geo.axisW - 18) {
         _zone = 'price';
-      } else if (d.localFocalPoint.dy > _size.height - Geo.timeH) {
+      } else if (d.localFocalPoint.dy > _size.height - Geo.timeH - 14) {
         _zone = 'time';
       }
     }
@@ -229,12 +229,12 @@ class _FullChartState extends State<FullChartPage> {
     if (_size.width < 120 || candles.isEmpty) return;
     if (_zone == 'price') {
       final dy = d.localFocalPoint.dy - _startPt.dy;
-      setState(() => vz = cl(_startVz * exp(-dy / 160), 0.15, 15.0));
+      setState(() => vz = cl(_startVz * exp(-dy / 450), 0.2, 12.0));
       return;
     }
     if (_zone == 'time') {
       final dx = d.localFocalPoint.dx - _startPt.dx;
-      setState(() => visible = cl(startVisible * exp(-dx / 220), 15.0,
+      setState(() => visible = cl(startVisible * exp(dx / 350), 12.0,
           max(15.0, candles.length.toDouble())));
       return;
     }
@@ -574,7 +574,7 @@ class _FullChartState extends State<FullChartPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFF0E1015),
+        backgroundColor: const Color(0xFF050507),
         body: SafeArea(
           child: ListenableBuilder(
             listenable: store,

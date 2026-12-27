@@ -1,9 +1,12 @@
 import 'dart:math';
+import 'dart:ui' show PointMode;
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'fcore.dart';
 
-const _bg = Color(0xFF0E1015);
+const _bg = Color(0xFF050507);
+const _tUp = Color(0xFF26A69A);
+const _tDn = Color(0xFFF7525F);
 const _grey = Color(0xFF8A93A8);
 const _orange = Color(0xFFFF9F1C);
 const _blue = Color(0xFF2F8BFF);
@@ -58,6 +61,25 @@ class FChartPainter extends CustomPainter {
     tp.paint(canvas, o);
   }
 
+  // Rounded price tag (TradingView jaisa)
+  void _pill(Canvas canvas, String t, Offset at, Color back) {
+    final tp = TextPainter(
+        text: TextSpan(
+            text: t,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(at.dx, at.dy - tp.height / 2 - 3, tp.width + 12,
+            tp.height + 6),
+        const Radius.circular(7));
+    canvas.drawRRect(r, Paint()..color = back);
+    tp.paint(canvas, Offset(at.dx + 6, at.dy - tp.height / 2));
+  }
+
   void _dash(Canvas canvas, Offset a, Offset b, Paint p) {
     final dx = b.dx - a.dx, dy = b.dy - a.dy;
     final len = sqrt(dx * dx + dy * dy);
@@ -110,10 +132,20 @@ class FChartPainter extends CustomPainter {
     final gridP = Paint()
       ..color = const Color(0xFF1B212C)
       ..strokeWidth = 1;
+    final dotP = Paint()
+      ..color = const Color(0xFF23262E)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    final dots = <Offset>[];
+    for (var x = 12.0; x < w; x += 26) {
+      for (var y = 10.0; y < mh; y += 26) {
+        dots.add(Offset(x, y));
+      }
+    }
+    canvas.drawPoints(PointMode.points, dots, dotP);
 
     for (var i = 0; i <= 5; i++) {
       final y = mh * i / 5;
-      canvas.drawLine(Offset(0, y), Offset(w, y), gridP);
       final label = priceText(g.hi - (g.hi - g.lo) * i / 5);
       _tags.add(() => _text(canvas, label, Offset(w + 6, y - 6)));
     }
@@ -122,7 +154,6 @@ class FChartPainter extends CustomPainter {
     for (var i = i0; i < g.start + g.visible; i += every) {
       if (i < 0 || i >= data.length) continue;
       final x = g.xOf(i.toDouble());
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height - Geo.timeH), gridP);
       final tx = fmtTime(data[i].t, intraday);
       _tags.add(
           () => _text(canvas, tx, Offset(x - 24, size.height - Geo.timeH + 5)));
@@ -178,10 +209,10 @@ class FChartPainter extends CustomPainter {
       for (var i = a; i <= b; i++) {
         final c = data[i];
         final x = g.xOf(i.toDouble());
-        final col = c.c >= c.o ? green : red;
+        final col = c.c >= c.o ? _tUp : _tDn;
         final p = Paint()
           ..color = col
-          ..strokeWidth = 1.3;
+          ..strokeWidth = 1.4;
         canvas.drawLine(Offset(x, g.yOf(c.h)), Offset(x, g.yOf(c.l)), p);
         if (type == 'bars') {
           canvas.drawLine(Offset(x - g.step * 0.35, g.yOf(c.o)),
@@ -191,7 +222,7 @@ class FChartPainter extends CustomPainter {
         } else {
           final top = g.yOf(max(c.o, c.c)), bot = g.yOf(min(c.o, c.c));
           canvas.drawRect(
-              Rect.fromLTRB(x - g.step * 0.35, top, x + g.step * 0.35,
+              Rect.fromLTRB(x - g.step * 0.36, top, x + g.step * 0.36,
                   max(bot, top + 1)),
               p);
         }
@@ -316,15 +347,14 @@ class FChartPainter extends CustomPainter {
     }
 
     final lp = last > 0 ? last : data.last.c;
-    final lcol = data.last.c >= data.last.o ? green : red;
+    final lcol = data.last.c >= data.last.o ? _tUp : _tDn;
     final ly = g.yOf(lp);
     if (ly >= 0 && ly <= mh) {
       _dash(canvas, Offset(0, ly), Offset(w, ly),
           Paint()
             ..color = lcol
             ..strokeWidth = 1);
-      _tags.add(() => _text(canvas, priceText(lp), Offset(w + 4, ly - 6),
-          col: Colors.white, back: lcol));
+      _tags.add(() => _pill(canvas, priceText(lp), Offset(w + 2, ly), lcol));
     }
     canvas.restore();
 
