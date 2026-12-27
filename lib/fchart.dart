@@ -519,6 +519,14 @@ class _FullChartState extends State<FullChartPage> {
           max(15.0, candles.length.toDouble())));
       return;
     }
+    if (cross != null && d.pointerCount < 2 && !isDragTool(tool)) {
+      final gc = _geo();
+      final c0 = cross!;
+      setState(() => cross = Offset(
+          min(max(c0.dx + d.focalPointDelta.dx, 0.0), gc.w),
+          min(max(c0.dy + d.focalPointDelta.dy, 0.0), gc.mainH)));
+      return;
+    }
     if (tool != 'cursor' && d.pointerCount < 2) return;
     final g = _geo();
     setState(() {
