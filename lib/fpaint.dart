@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' show PointMode;
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'fcore.dart';
@@ -59,6 +58,20 @@ class FChartPainter extends CustomPainter {
           Paint()..color = back);
     }
     tp.paint(canvas, o);
+  }
+
+  String _axisNum(double v, int dec) {
+    final t = v.toStringAsFixed(dec);
+    final parts = t.split('.');
+    final ip = parts[0];
+    final neg = ip.startsWith('-');
+    final digits = neg ? ip.substring(1) : ip;
+    final sb = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) sb.write(',');
+      sb.write(digits[i]);
+    }
+    return '${neg ? '-' : ''}$sb${parts.length > 1 ? '.${parts[1]}' : ''}';
   }
 
   // Rounded price tag (TradingView jaisa)
@@ -133,21 +146,36 @@ class FChartPainter extends CustomPainter {
     final gridP = Paint()
       ..color = const Color(0xFF1B212C)
       ..strokeWidth = 1;
-    final dotP = Paint()
-      ..color = const Color(0xFF23262E)
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round;
-    final dots = <Offset>[];
-    for (var x = 12.0; x < w; x += 26) {
-      for (var y = 10.0; y < mh; y += 26) {
-        dots.add(Offset(x, y));
-      }
-    }
-    canvas.drawPoints(PointMode.points, dots, dotP);
+    final faint = Paint()
+      ..color = const Color(0xFF1E222B)
+      ..strokeWidth = 1;
 
-    for (var i = 0; i <= 5; i++) {
-      final y = mh * i / 5;
-      final label = priceText(g.hi - (g.hi - g.lo) * i / 5);
+    // price ke gol (round) number par dabbe ki line + bhaav
+    final span = g.hi - g.lo;
+    final rough = span / 7;
+    final mag = pow(10, (log(rough) / ln10).floor()).toDouble();
+    final nrm = rough / mag;
+    final stepP = (nrm < 1.5
+            ? 1.0
+            : nrm < 2.2
+                ? 2.0
+                : nrm < 3.5
+                    ? 2.5
+                    : nrm < 7
+                        ? 5.0
+                        : 10.0) *
+        mag;
+    var dec = 0;
+    while (dec < 6 &&
+        ((stepP * pow(10, dec)) - (stepP * pow(10, dec)).round()).abs() >
+            1e-6) {
+      dec++;
+    }
+    for (var pr = (g.lo / stepP).ceil() * stepP; pr <= g.hi; pr += stepP) {
+      final y = g.yOf(pr);
+      if (y < 0 || y > mh) continue;
+      _dash(canvas, Offset(0, y), Offset(w, y), faint);
+      final label = _axisNum(pr, dec);
       _tags.add(() => _text(canvas, label, Offset(w + 6, y - 6)));
     }
     final every = max(1, (g.visible / 6).round());
@@ -155,6 +183,7 @@ class FChartPainter extends CustomPainter {
     for (var i = i0; i < g.start + g.visible; i += every) {
       if (i < 0 || i >= data.length) continue;
       final x = g.xOf(i.toDouble());
+      _dash(canvas, Offset(x, 0), Offset(x, mh), faint);
       final tx = fmtTime(data[i].t, intraday);
       _tags.add(
           () => _text(canvas, tx, Offset(x - 24, size.height - Geo.timeH + 5)));
