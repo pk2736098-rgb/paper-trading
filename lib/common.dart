@@ -10,7 +10,7 @@ const host = 'data-api.binance.vision';
 const start = 10000.0;
 const fee = 0.0003;
 const green = Color(0xFF22C55E), red = Color(0xFFEF4444);
-const bg = Color(0xFF0A0D16), card = Color(0xFF131722);
+const bg = Color(0xFF050507), card = Color(0xFF111216);
 const blue = Color(0xFF4F8CFF), gold = Color(0xFFF0B64B);
 const frames = ['1m', '5m', '15m', '1h', '4h', '1d'];
 const levs = [1, 2, 5, 10, 20, 50];
@@ -22,6 +22,39 @@ String priceText(double v) =>
 Color tone(double v) => v < 0 ? red : green;
 String name(String s) => s.replaceAll('USDT', '');
 double cl(double v, double a, double b) => v < a ? a : (v > b ? b : v);
+
+class LimitOrder {
+  final int id;
+  final String sym;
+  final bool long;
+  final double qty, price;
+  final int lev;
+  final double? sl, tp;
+  LimitOrder(this.id, this.sym, this.long, this.qty, this.lev, this.price,
+      this.sl, this.tp);
+  double get notional => qty * price;
+  double get margin => notional / lev;
+  double get reserved => margin + notional * fee;
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'sym': sym,
+        'long': long,
+        'qty': qty,
+        'lev': lev,
+        'price': price,
+        'sl': sl,
+        'tp': tp
+      };
+  factory LimitOrder.fromJson(Map<String, dynamic> j) => LimitOrder(
+      (j['id'] as num).toInt(),
+      j['sym'] as String,
+      j['long'] as bool,
+      (j['qty'] as num).toDouble(),
+      (j['lev'] as num).toInt(),
+      (j['price'] as num).toDouble(),
+      (j['sl'] as num?)?.toDouble(),
+      (j['tp'] as num?)?.toDouble());
+}
 
 class Pos {
   double qty, entry, margin;
@@ -51,6 +84,7 @@ class Store extends ChangeNotifier {
   Map<String, double> price = {}, change = {};
   Map<String, List<double>> spark = {};
   List<String> history = [];
+  List<LimitOrder> orders = [];
   List<double> curve = [];
   bool online = false;
 
@@ -66,8 +100,11 @@ class Store extends ChangeNotifier {
   }
 
   double get invested => pos.values.fold<double>(0, (a, p) => a + p.margin);
+  double get reserved => orders.fold<double>(0, (a, o) => a + o.reserved);
   double get total =>
-      cash + pos.keys.fold<double>(0, (a, s) => a + pos[s]!.margin + pnl(s));
+      cash +
+      reserved +
+      pos.keys.fold<double>(0, (a, s) => a + pos[s]!.margin + pnl(s));
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -80,6 +117,10 @@ class Store extends ChangeNotifier {
           pos[k as String] = Pos.fromJson(Map<String, dynamic>.from(v as Map));
         });
         history = List<String>.from(d['history'] as List);
+        orders = [
+          for (final o in (d['orders'] as List? ?? const []))
+            LimitOrder.fromJson(Map<String, dynamic>.from(o as Map))
+        ];
       } catch (_) {}
     }
     await refresh();
@@ -93,7 +134,8 @@ class Store extends ChangeNotifier {
         jsonEncode({
           'cash': cash,
           'pos': {for (final e in pos.entries) e.key: e.value.toJson()},
-          'history': history
+          'history': history,
+          'orders': [for (final o in orders) o.toJson()]
         }));
   }
 
@@ -138,6 +180,7 @@ class Store extends ChangeNotifier {
   }
 
   void checkTriggers() {
+    checkOrders();
     for (final s in pos.keys.toList()) {
       final p = pos[s]!;
       final pr = price[s];
@@ -210,9 +253,82 @@ class Store extends ChangeNotifier {
     return msg;
   }
 
+  // ---------- limit orders ----------
+  String placeLimit(String s, bool long, double q, int lev, double limit,
+      double? sl, double? tp) {
+    final p = price[s];
+    if (!online || p == null) return 'Price not loaded yet, check internet';
+    if (!q.isFinite || q <= 0) return 'Enter a valid quantity';
+    if (!limit.isFinite || limit <= 0) return 'Enter a valid limit price';
+    if (long && limit >= p) return 'Long limit must be below current price';
+    if (!long && limit <= p) return 'Short limit must be above current price';
+    final existing = pos[s];
+    if (existing != null && (existing.qty > 0) != long) {
+      return 'Close the opposite position first';
+    }
+    final side = long ? 1.0 : -1.0;
+    if (sl != null && (limit - sl) * side <= 0) return 'Stop-loss is on the wrong side';
+    if (tp != null && (tp - limit) * side <= 0) return 'Target is on the wrong side';
+    final o = LimitOrder(DateTime.now().microsecondsSinceEpoch, s, long, q, lev, limit, sl, tp);
+    if (o.reserved > cash) return 'Not enough margin';
+    cash -= o.reserved;
+    orders.add(o);
+    save();
+    notifyListeners();
+    return 'Limit ${long ? 'Long' : 'Short'} placed @ ${priceText(limit)}';
+  }
+
+  String cancelOrder(int id) {
+    final i = orders.indexWhere((o) => o.id == id);
+    if (i < 0) return 'Order not found';
+    cash += orders[i].reserved;
+    orders.removeAt(i);
+    save();
+    notifyListeners();
+    return 'Order cancelled, margin returned';
+  }
+
+  void checkOrders() {
+    for (final o in orders.toList()) {
+      final pr = price[o.sym];
+      if (pr == null) continue;
+      final hit = o.long ? pr <= o.price : pr >= o.price;
+      if (hit) fillOrder(o);
+    }
+  }
+
+  void fillOrder(LimitOrder o) {
+    orders.removeWhere((x) => x.id == o.id);
+    final existing = pos[o.sym];
+    if (existing != null && (existing.qty > 0) != o.long) {
+      cash += o.reserved;
+      history.insert(0, 'Limit cancelled: ${name(o.sym)} (opposite position)');
+      save();
+      return;
+    }
+    final side = o.long ? 1.0 : -1.0;
+    if (existing == null) {
+      pos[o.sym] = Pos(o.qty * side, o.price, o.margin, o.lev, o.sl, o.tp);
+      tradeLog.markOpen(o.sym);
+    } else {
+      final tq = existing.qty.abs() + o.qty;
+      existing.entry =
+          (existing.entry * existing.qty.abs() + o.price * o.qty) / tq;
+      existing.qty = side * tq;
+      existing.margin += o.margin;
+      existing.lev = o.lev;
+      if (o.sl != null) existing.sl = o.sl;
+      if (o.tp != null) existing.tp = o.tp;
+    }
+    history.insert(0,
+        'Limit ${o.long ? 'Long' : 'Short'} ${o.qty} ${name(o.sym)} @ ${money(o.price)} (${o.lev}x)');
+    save();
+  }
+
   void reset() {
     cash = start;
     pos.clear();
+    orders.clear();
     history.clear();
     curve.clear();
     save();
