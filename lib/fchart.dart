@@ -10,6 +10,7 @@ import 'common.dart';
 import 'fcore.dart';
 import 'fpaint.dart';
 import 'trade_perp.dart';
+import 'fdraw.dart';
 import 'ftools.dart';
 
 const _types = {
@@ -39,6 +40,24 @@ const _hints = {
   'text': 'Jahan likhna hai wahan tap karo',
   'emoji': 'Jahan emoji chahiye wahan tap karo',
   'xabcd': 'X, A, B, C, D ke 5 point par ek ek tap karo',
+  'abcd': 'A, B, C, D ke 4 point par ek ek tap karo',
+  'elliott': '0 se 5 tak 6 point par ek ek tap karo',
+  'path': 'Point par tap karte jao, khatam karne ke liye aakhri point par dubara tap karo',
+  'extline': 'Ungli se kheench kar extended line banao (dono taraf jati hai)',
+  'crossline': 'Jahan cross line chahiye wahan tap karo',
+  'fibext': 'Ungli se kheench kar Fib extension banao',
+  'fibchan': 'Ungli se kheench kar Fib channel banao',
+  'circle': 'Centre se bahar kheench kar circle banao',
+  'arrowmarker': 'Ungli se kheench kar arrow marker banao',
+  'arrup': 'Jahan upar wala arrow chahiye wahan tap karo',
+  'arrdn': 'Jahan neeche wala arrow chahiye wahan tap karo',
+  'arrlf': 'Jahan left arrow chahiye wahan tap karo',
+  'arrrt': 'Jahan right arrow chahiye wahan tap karo',
+  'note': 'Jahan note chahiye wahan tap karo',
+  'pnote': 'Jis bhaav par price note chahiye wahan tap karo',
+  'pin': 'Jahan pin lagana hai wahan tap karo',
+  'comment': 'Jahan comment chahiye wahan tap karo',
+  'eraser': 'Jis drawing ko hatana hai uske upar tap karo',
 };
 
 class FullChartPage extends StatefulWidget {
@@ -370,7 +389,7 @@ class _FullChartState extends State<FullChartPage> {
     final moved = pp != null
         ? pp.length > 4
         : ((d.t1 - d.t2).abs() > 0 || (d.p1 - d.p2).abs() > 0);
-    if (moved && d.kind == 'channel') {
+    if (moved && (d.kind == 'channel' || d.kind == 'fibchan')) {
       final g = _geo();
       d.pts = [(g.hi - g.lo) * 0.12];
     }
@@ -392,10 +411,38 @@ class _FullChartState extends State<FullChartPage> {
     final ix = g.idxOf(pos.dx);
     final t = g.timeOfIdx(ix);
     final p = _snap(g.pOf(pos.dy), ix);
-    if (tool == 'xabcd') {
-      final d = draft ?? Drawing('xabcd', t, p, t, p, <double>[]);
-      d.pts!.addAll([t, p]);
-      if (d.pts!.length >= 10) {
+    if (tool == 'eraser') {
+      var bi = -1;
+      var bd = 26.0;
+      for (var i = 0; i < drawings.length; i++) {
+        final dd = hitDist(g, drawings[i], pos, g.w, g.mainH);
+        if (dd < bd) {
+          bd = dd;
+          bi = i;
+        }
+      }
+      if (bi >= 0) {
+        setState(() => drawings.removeAt(bi));
+        _saveDrawings();
+      }
+      return;
+    }
+    final mp = multiPoints(tool);
+    if (mp != 0) {
+      final d = draft ?? Drawing(tool, t, p, t, p, <double>[]);
+      var done = false;
+      if (mp < 0 && d.pts!.length >= 4) {
+        final lt = d.pts![d.pts!.length - 2], lp = d.pts![d.pts!.length - 1];
+        final lo = Offset(g.xOf(g.idxOfTime(lt)), g.yOf(lp));
+        if ((lo - pos).distance < 26) done = true;
+      }
+      if (!done) {
+        d.pts!.addAll([t, p]);
+        d.t2 = t;
+        d.p2 = p;
+        if (mp > 0 && d.pts!.length >= mp * 2) done = true;
+      }
+      if (done) {
         setState(() {
           drawings.add(d);
           redo.clear();
@@ -413,6 +460,17 @@ class _FullChartState extends State<FullChartPage> {
       final s = await _askText();
       if (s == null || s.trim().isEmpty) return;
       kind = 'text:${s.trim()}';
+    } else if (tool == 'note') {
+      final s = await _askText();
+      if (s == null || s.trim().isEmpty) return;
+      kind = 'note:${s.trim()}';
+    } else if (tool == 'comment') {
+      final s = await _askText();
+      if (s == null || s.trim().isEmpty) return;
+      kind = 'cmt:${s.trim()}';
+    } else if (tool == 'pin') {
+      final s = await _askText();
+      kind = 'pin:${(s ?? '').trim()}';
     } else if (tool == 'emoji') {
       final s = await _askEmoji();
       if (s == null) return;
