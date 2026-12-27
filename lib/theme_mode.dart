@@ -58,8 +58,8 @@ const List<double> _ident = <double>[
 
 // Dark: neela-kaala -> neutral kaala (video jaisa)
 const List<double> _darkGrade = <double>[
-  1, 0, 0, 0, 9, //
-  0, 1, 0, 0, 5, //
+  1, 0, 0, 0, 0, //
+  0, 1, 0, 0, 0, //
   0, 0, 0.97, 0, 0, //
   0, 0, 0, 1, 0,
 ];
@@ -160,14 +160,14 @@ class _BackdropPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final edge = _kc(const [
-      Color(0xFF131215),
+      Color(0xFF040405),
       Color(0xFF312A3A),
       Color(0xFF807C8A),
       Color(0xFFCECCD6),
       Color(0xFFF0EFF5),
     ], _ts, t);
     final mid = _kc(const [
-      Color(0xFF1E1C21),
+      Color(0xFF0B0B0F),
       Color(0xFF473E52),
       Color(0xFF9692A0),
       Color(0xFFE2E1E8),
