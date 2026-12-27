@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'logos.dart';
 import 'market_data.dart';
 
-const pBg = Color(0xFF101216);
-const pPanel = Color(0xFF1A1D25);
+const pBg = Color(0xFF050507);
+const pPanel = Color(0xFF111216);
 const pLine = Color(0xFF2A2E39);
 const pOrange = Color(0xFFFF8A1F);
 const pSoft = Color(0xFFB5BBC9);
