@@ -67,7 +67,7 @@ class PinBackdrop extends StatelessWidget {
       );
 }
 
-// Keypad (medium size)
+// Keypad (bada size)
 class PinKeypad extends StatelessWidget {
   final ValueChanged<String> onDigit;
   final VoidCallback onDel;
@@ -106,7 +106,7 @@ class _KeyState extends State<_Key> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.onTap == null) return const SizedBox(width: 66, height: 58);
+    if (widget.onTap == null) return const SizedBox(width: 84, height: 74);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => setState(() => down = true),
@@ -114,27 +114,27 @@ class _KeyState extends State<_Key> {
       onTapCancel: () => setState(() => down = false),
       onTap: widget.onTap,
       child: SizedBox(
-        width: 66,
-        height: 58,
+        width: 84,
+        height: 74,
         child: Center(
           child: AnimatedScale(
             scale: down ? 0.93 : 1.0,
             duration: const Duration(milliseconds: 90),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 90),
-              width: 48,
-              height: 48,
+              width: 66,
+              height: 66,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: pkSurf,
-                boxShadow: down ? pkRaised(0.25) : pkRaised(0.55),
+                boxShadow: down ? pkRaised(0.35) : pkRaised(0.8),
               ),
               child: widget.icon != null
-                  ? Icon(widget.icon, size: 20, color: pkInk)
+                  ? Icon(widget.icon, size: 25, color: pkInk)
                   : Text(widget.text ?? '',
                       style: const TextStyle(
-                          fontSize: 21,
+                          fontSize: 28,
                           fontWeight: FontWeight.w600,
                           color: pkInk)),
             ),
