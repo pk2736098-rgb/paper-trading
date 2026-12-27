@@ -38,6 +38,9 @@ class _FullChartState extends State<FullChartPage> {
   String tf = '15m';
   List<Candle> candles = [];
   double visible = 70, offset = 0, startVisible = 70;
+  double vz = 1.0, vc = 0.0, _startVz = 1.0;
+  String _zone = 'body';
+  Offset _startPt = Offset.zero;
   String type = 'candle';
   bool vol = true, ma = false, ema = false, bb = false, rsi = false, macd = false;
   String tool = 'cursor';
@@ -148,6 +151,8 @@ class _FullChartState extends State<FullChartPage> {
       draft = null;
       cross = null;
       offset = 0;
+      vz = 1.0;
+      vc = 0.0;
     });
     _loadDrawings();
     _fetch(full: true);
@@ -155,7 +160,7 @@ class _FullChartState extends State<FullChartPage> {
 
   List<Candle> get _shown => type == 'ha' ? heikin(candles) : candles;
   int get _subs => (rsi ? 1 : 0) + (macd ? 1 : 0);
-  Geo _geo() => Geo(_size, _shown, visible, offset, _subs);
+  Geo _geo() => Geo(_size, _shown, visible, offset, _subs, vz: vz, vc: vc);
 
   void _snack(String m) {
     if (!mounted) return;
@@ -201,7 +206,17 @@ class _FullChartState extends State<FullChartPage> {
 
   void _onScaleStart(ScaleStartDetails d) {
     startVisible = visible;
-    if (tool != 'cursor' && tool != 'hline' && d.pointerCount == 1) {
+    _startVz = vz;
+    _startPt = d.localFocalPoint;
+    _zone = 'body';
+    if (d.pointerCount == 1 && _size.width > 120) {
+      if (d.localFocalPoint.dx > _size.width - Geo.axisW) {
+        _zone = 'price';
+      } else if (d.localFocalPoint.dy > _size.height - Geo.timeH) {
+        _zone = 'time';
+      }
+    }
+    if (_zone == 'body' && tool != 'cursor' && tool != 'hline' && d.pointerCount == 1) {
       _beginDraw(d.localFocalPoint);
     }
   }
@@ -212,9 +227,23 @@ class _FullChartState extends State<FullChartPage> {
       return;
     }
     if (_size.width < 120 || candles.isEmpty) return;
+    if (_zone == 'price') {
+      final dy = d.localFocalPoint.dy - _startPt.dy;
+      setState(() => vz = cl(_startVz * exp(-dy / 160), 0.15, 15.0));
+      return;
+    }
+    if (_zone == 'time') {
+      final dx = d.localFocalPoint.dx - _startPt.dx;
+      setState(() => visible = cl(startVisible * exp(-dx / 220), 15.0,
+          max(15.0, candles.length.toDouble())));
+      return;
+    }
     if (tool != 'cursor' && d.pointerCount < 2) return;
     final g = _geo();
     setState(() {
+      if (vz != 1.0 || vc != 0.0) {
+        vc += d.focalPointDelta.dy / g.mainH / vz;
+      }
       final maxVisible = max(15.0, candles.length.toDouble());
       if (d.scale != 1.0) {
         visible = cl(startVisible / d.scale, 15.0, maxVisible);
@@ -230,6 +259,13 @@ class _FullChartState extends State<FullChartPage> {
   }
 
   void _onTapUp(TapUpDetails d) {
+    if (_size.width > 120 && d.localPosition.dx > _size.width - Geo.axisW) {
+      setState(() {
+        vz = 1.0;
+        vc = 0.0;
+      });
+      return;
+    }
     if (tool == 'hline') {
       if (candles.isEmpty || _size.width < 120) return;
       final g = _geo();
@@ -583,6 +619,8 @@ class _FullChartState extends State<FullChartPage> {
                               draft: draft,
                               cross: cross,
                               position: pos,
+                              vz: vz,
+                              vc: vc,
                               orders: [
                                 for (final o in store.orders)
                                   if (o.sym == sym) o

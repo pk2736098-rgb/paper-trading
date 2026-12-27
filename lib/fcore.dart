@@ -61,12 +61,13 @@ String fmtTime(double t, bool intraday) {
 class Geo {
   final Size size;
   final List<Candle> data;
-  final double visible, offset;
+  final double visible, offset, vz, vc;
   final int subs;
   static const axisW = 62.0, timeH = 22.0, subH = 92.0;
   late double w, mainH, step, start, hi, lo;
 
-  Geo(this.size, this.data, this.visible, this.offset, this.subs) {
+  Geo(this.size, this.data, this.visible, this.offset, this.subs,
+      {this.vz = 1.0, this.vc = 0.0}) {
     w = size.width - axisW;
     mainH = size.height - timeH - subs * subH;
     step = w / visible;
@@ -85,6 +86,13 @@ class Geo {
     final pad = (h - l) * 0.12 + 1e-9;
     hi = h + pad;
     lo = l - pad;
+    if (vz != 1.0 || vc != 0.0) {
+      final r = hi - lo;
+      final mid = (hi + lo) / 2 + vc * r;
+      final half = r / 2 / vz;
+      hi = mid + half;
+      lo = mid - half;
+    }
   }
 
   double xOf(double idx) => (idx - start + 0.5) * step;

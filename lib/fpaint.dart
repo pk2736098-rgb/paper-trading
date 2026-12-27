@@ -19,6 +19,7 @@ class FChartPainter extends CustomPainter {
   final Offset? cross;
   final Pos? position;
   final List<LimitOrder> orders;
+  final double vz, vc;
   final List<void Function()> _tags = [];
 
   FChartPainter({
@@ -39,6 +40,8 @@ class FChartPainter extends CustomPainter {
     required this.cross,
     required this.position,
     this.orders = const [],
+    this.vz = 1.0,
+    this.vc = 0.0,
   });
 
   void _text(Canvas canvas, String t, Offset o,
@@ -97,7 +100,7 @@ class FChartPainter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, Paint()..color = _bg);
     if (data.isEmpty || size.width < 120 || size.height < 140) return;
     final subs = (rsi ? 1 : 0) + (macd ? 1 : 0);
-    final g = Geo(size, data, visible, offset, subs);
+    final g = Geo(size, data, visible, offset, subs, vz: vz, vc: vc);
     final w = g.w, mh = g.mainH;
     if (mh < 60) return;
     final closes = [for (final c in data) c.c];
