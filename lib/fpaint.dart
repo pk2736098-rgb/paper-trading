@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'fcore.dart';
+import 'fdraw.dart';
 
 const _bg = Color(0xFF050507);
 const _tUp = Color(0xFF26A69A);
@@ -269,6 +270,7 @@ class FChartPainter extends CustomPainter {
     }
 
     void drawOne(Drawing d) {
+      if (drawExtra(canvas, g, d, w, mh)) return;
       final x1 = g.xOf(g.idxOfTime(d.t1)), x2 = g.xOf(g.idxOfTime(d.t2));
       final y1 = g.yOf(d.p1), y2 = g.yOf(d.p2);
       if (d.kind == 'hline') {

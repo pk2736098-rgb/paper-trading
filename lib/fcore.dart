@@ -22,16 +22,20 @@ List<Candle> heikin(List<Candle> a) {
 class Drawing {
   final String kind;
   double t1, p1, t2, p2;
-  Drawing(this.kind, this.t1, this.p1, [double? t2, double? p2])
+  List<double>? pts;
+  Drawing(this.kind, this.t1, this.p1, [double? t2, double? p2, this.pts])
       : t2 = t2 ?? t1,
         p2 = p2 ?? p1;
-  List<dynamic> toJson() => [kind, t1, p1, t2, p2];
+  List<dynamic> toJson() => [kind, t1, p1, t2, p2, if (pts != null) pts];
   factory Drawing.fromJson(List<dynamic> j) => Drawing(
       j[0] as String,
       (j[1] as num).toDouble(),
       (j[2] as num).toDouble(),
       (j[3] as num).toDouble(),
-      (j[4] as num).toDouble());
+      (j[4] as num).toDouble(),
+      (j.length > 5 && j[5] is List)
+          ? [for (final e in (j[5] as List)) (e as num).toDouble()]
+          : null);
 }
 
 const _mon = [

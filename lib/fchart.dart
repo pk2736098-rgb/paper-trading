@@ -10,6 +10,7 @@ import 'common.dart';
 import 'fcore.dart';
 import 'fpaint.dart';
 import 'trade_perp.dart';
+import 'ftools.dart';
 
 const _types = {
   'candle': 'Candles',
@@ -21,9 +22,23 @@ const _types = {
 
 const _hints = {
   'trend': 'Ungli se kheench kar trend line banao',
+  'ray': 'Ungli se kheench kar ray banao (aage tak jati hai)',
+  'arrow': 'Ungli se kheench kar arrow banao',
   'rect': 'Ungli se kheench kar rectangle banao',
+  'ellipse': 'Ungli se kheench kar ellipse banao',
   'fib': 'Ungli se kheench kar Fib banao (upar se neeche ya neeche se upar)',
+  'channel': 'Ungli se kheench kar channel banao',
+  'longpos': 'Entry se target tak kheencho (SL apne aap aayega)',
+  'shortpos': 'Entry se target tak kheencho (SL apne aap aayega)',
+  'measure': 'Do point ke beech kheencho, bhaav aur candle nap jayengi',
+  'brush': 'Ungli se haath se banao',
+  'hl': 'Ungli se highlight karo',
   'hline': 'Jahan line chahiye wahan tap karo',
+  'vline': 'Jahan khadi line chahiye wahan tap karo',
+  'hray': 'Jahan se line chahiye wahan tap karo',
+  'text': 'Jahan likhna hai wahan tap karo',
+  'emoji': 'Jahan emoji chahiye wahan tap karo',
+  'xabcd': 'X, A, B, C, D ke 5 point par ek ek tap karo',
 };
 
 class FullChartPage extends StatefulWidget {
@@ -44,6 +59,9 @@ class _FullChartState extends State<FullChartPage> {
   String type = 'candle';
   bool vol = true, ma = false, ema = false, bb = false, rsi = false, macd = false;
   String tool = 'cursor';
+  final Map<int, String> grpSel = {};
+  final Set<String> favs = {};
+  bool magnet = false, stay = false, lockD = false, hideD = false;
   Drawing? draft;
   List<Drawing> drawings = [];
   final List<Drawing> redo = [];
@@ -60,6 +78,7 @@ class _FullChartState extends State<FullChartPage> {
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _loadDrawings();
+    _loadFavs();
     _fetch(full: true);
     timer = Timer.periodic(const Duration(seconds: 3), (_) => _fetch());
   }
@@ -128,7 +147,10 @@ class _FullChartState extends State<FullChartPage> {
 
   Future<void> _saveDrawings() async {
     final s = sym;
-    final list = [for (final d in drawings) d.toJson()];
+    final list = [
+      for (final d in drawings)
+        if (d.kind != 'measure') d.toJson()
+    ];
     final p = await SharedPreferences.getInstance();
     Map<String, dynamic> m = {};
     final raw = p.getString('drawings_v1');
@@ -172,13 +194,143 @@ class _FullChartState extends State<FullChartPage> {
 
   // ---------- gestures ----------
 
+  Future<void> _loadFavs() async {
+    final p = await SharedPreferences.getInstance();
+    final l = p.getStringList('fav_tools_v1');
+    if (l != null && mounted) setState(() => favs.addAll(l));
+  }
+
+  Future<void> _toggleFav(String id) async {
+    setState(() {
+      if (!favs.remove(id)) favs.add(id);
+    });
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('fav_tools_v1', favs.toList());
+  }
+
+  void _pick(String id) {
+    if (lockD && id != 'cursor') {
+      _snack('Drawings lock hain, pehle lock kholo');
+      return;
+    }
+    setState(() {
+      tool = id;
+      draft = null;
+      for (var i = 0; i < toolGroups.length; i++) {
+        if (toolGroups[i].any((t) => t.id == id)) grpSel[i] = id;
+      }
+    });
+  }
+
+  void _zoomIn() => setState(() => visible =
+      cl(visible * 0.7, 12.0, max(15.0, candles.length.toDouble())));
+
+  void _trashMenu() {
+    showDialog<void>(
+      context: context,
+      builder: (dc) => SimpleDialog(title: const Text('Hatao'), children: [
+        SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dc);
+              _clearAll();
+            },
+            child: const Text('Saare drawings')),
+        SimpleDialogOption(
+            onPressed: () {
+              Navigator.pop(dc);
+              setState(() {
+                ma = false;
+                ema = false;
+                bb = false;
+                rsi = false;
+                macd = false;
+              });
+            },
+            child: const Text('Saare indicators (Volume chhodkar)')),
+      ]),
+    );
+  }
+
+  Future<String?> _askText() {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dc) => AlertDialog(
+        title: const Text('Text likho'),
+        content: TextField(
+            controller: c,
+            autofocus: true,
+            maxLength: 40,
+            decoration:
+                const InputDecoration(hintText: 'Chart par kya likhna hai')),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dc), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dc, c.text),
+              child: const Text('Add')),
+        ],
+      ),
+    );
+  }
+
+  Future<String?> _askEmoji() {
+    const list = [
+      '🔥', '🚀', '📈', '📉', '💰', '⚠️', '✅', '❌',
+      '🎯', '⭐', '👍', '👎', '🐂', '🐻', '💎', '🛑'
+    ];
+    return showDialog<String>(
+      context: context,
+      builder: (dc) => SimpleDialog(
+        title: const Text('Emoji chuno'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final e in list)
+                GestureDetector(
+                    onTap: () => Navigator.pop(dc, e),
+                    child: Text(e, style: const TextStyle(fontSize: 30))),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // magnet: candle ke open/high/low/close par chipak jao
+  double _snap(double p, double idxF) {
+    if (!magnet) return p;
+    final i = idxF.round();
+    final sh = _shown;
+    if (i < 0 || i >= sh.length) return p;
+    final g = _geo();
+    final c = sh[i];
+    var best = p;
+    var bd = 1e18;
+    for (final v in [c.o, c.h, c.l, c.c]) {
+      final dd = (g.yOf(v) - g.yOf(p)).abs();
+      if (dd < bd) {
+        bd = dd;
+        best = v;
+      }
+    }
+    return bd < 28 ? best : p;
+  }
+
   void _beginDraw(Offset pos) {
-    if (candles.isEmpty || _size.width < 120) return;
+    if (candles.isEmpty || _size.width < 120 || lockD) return;
     final g = _geo();
     if (pos.dx > g.w || pos.dy > g.mainH) return;
-    final t = g.timeOfIdx(g.idxOf(pos.dx));
-    final p = g.pOf(pos.dy);
-    setState(() => draft = Drawing(tool, t, p));
+    final ix = g.idxOf(pos.dx);
+    final t = g.timeOfIdx(ix);
+    final p = _snap(g.pOf(pos.dy), ix);
+    final dr = Drawing(tool, t, p);
+    if (tool == 'brush' || tool == 'hl') dr.pts = [t, p];
+    setState(() {
+      drawings.removeWhere((x) => x.kind == 'measure');
+      draft = dr;
+    });
   }
 
   void _updateDraw(Offset pos) {
@@ -186,25 +338,81 @@ class _FullChartState extends State<FullChartPage> {
     if (d == null) return;
     final g = _geo();
     final x = min(max(pos.dx, 0.0), g.w), y = min(max(pos.dy, 0.0), g.mainH);
+    final ix = g.idxOf(x);
+    final free = d.kind == 'brush' || d.kind == 'hl';
     setState(() {
-      d.t2 = g.timeOfIdx(g.idxOf(x));
-      d.p2 = g.pOf(y);
+      d.t2 = g.timeOfIdx(ix);
+      d.p2 = free ? g.pOf(y) : _snap(g.pOf(y), ix);
+      final pp = d.pts;
+      if (pp != null) {
+        pp.add(d.t2);
+        pp.add(d.p2);
+      }
     });
   }
 
   void _endDraw() {
     final d = draft;
     if (d == null) return;
-    final moved = (d.t1 - d.t2).abs() > 0 || (d.p1 - d.p2).abs() > 0;
+    final pp = d.pts;
+    final moved = pp != null
+        ? pp.length > 4
+        : ((d.t1 - d.t2).abs() > 0 || (d.p1 - d.p2).abs() > 0);
+    if (moved && d.kind == 'channel') {
+      final g = _geo();
+      d.pts = [(g.hi - g.lo) * 0.12];
+    }
     setState(() {
       if (moved) {
         drawings.add(d);
         redo.clear();
       }
       draft = null;
-      tool = 'cursor';
+      if (!stay) tool = 'cursor';
     });
     if (moved) _saveDrawings();
+  }
+
+  Future<void> _tapTool(Offset pos) async {
+    if (candles.isEmpty || _size.width < 120 || lockD) return;
+    final g = _geo();
+    if (pos.dx > g.w || pos.dy > g.mainH) return;
+    final ix = g.idxOf(pos.dx);
+    final t = g.timeOfIdx(ix);
+    final p = _snap(g.pOf(pos.dy), ix);
+    if (tool == 'xabcd') {
+      final d = draft ?? Drawing('xabcd', t, p, t, p, <double>[]);
+      d.pts!.addAll([t, p]);
+      if (d.pts!.length >= 10) {
+        setState(() {
+          drawings.add(d);
+          redo.clear();
+          draft = null;
+          if (!stay) tool = 'cursor';
+        });
+        _saveDrawings();
+      } else {
+        setState(() => draft = d);
+      }
+      return;
+    }
+    var kind = tool;
+    if (tool == 'text') {
+      final s = await _askText();
+      if (s == null || s.trim().isEmpty) return;
+      kind = 'text:${s.trim()}';
+    } else if (tool == 'emoji') {
+      final s = await _askEmoji();
+      if (s == null) return;
+      kind = 'emoji:$s';
+    }
+    if (!mounted) return;
+    setState(() {
+      drawings.add(Drawing(kind, t, p));
+      redo.clear();
+      if (!stay) tool = 'cursor';
+    });
+    _saveDrawings();
   }
 
   void _onScaleStart(ScaleStartDetails d) {
@@ -219,13 +427,13 @@ class _FullChartState extends State<FullChartPage> {
         _zone = 'time';
       }
     }
-    if (_zone == 'body' && tool != 'cursor' && tool != 'hline' && d.pointerCount == 1) {
+    if (_zone == 'body' && isDragTool(tool) && d.pointerCount == 1) {
       _beginDraw(d.localFocalPoint);
     }
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
-    if (draft != null) {
+    if (draft != null && isDragTool(tool)) {
       _updateDraw(d.localFocalPoint);
       return;
     }
@@ -258,7 +466,7 @@ class _FullChartState extends State<FullChartPage> {
   }
 
   void _onScaleEnd(ScaleEndDetails d) {
-    if (draft != null) _endDraw();
+    if (draft != null && isDragTool(tool)) _endDraw();
   }
 
   void _onTapUp(TapUpDetails d) {
@@ -269,17 +477,8 @@ class _FullChartState extends State<FullChartPage> {
       });
       return;
     }
-    if (tool == 'hline') {
-      if (candles.isEmpty || _size.width < 120) return;
-      final g = _geo();
-      final pos = d.localPosition;
-      if (pos.dx > g.w || pos.dy > g.mainH) return;
-      setState(() {
-        drawings.add(Drawing('hline', g.timeOfIdx(g.idxOf(pos.dx)), g.pOf(pos.dy)));
-        redo.clear();
-        tool = 'cursor';
-      });
-      _saveDrawings();
+    if (isTapTool(tool)) {
+      _tapTool(d.localPosition);
     } else if (cross != null) {
       setState(() => cross = null);
     }
@@ -405,43 +604,30 @@ class _FullChartState extends State<FullChartPage> {
         ),
       );
 
-  Widget _toolBtn(IconData icon, bool on, VoidCallback f) => InkWell(
-      onTap: f,
-      child: Container(
-          width: 38,
-          height: 36,
-          alignment: Alignment.center,
-          child: Icon(icon,
-              size: 21,
-              color: on ? const Color(0xFF2F8BFF) : const Color(0xFFD5DAE8))));
-
-  Widget _tools() => Container(
-        width: 38,
-        decoration: BoxDecoration(
-            color: const Color(0xE6151A24),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0x33FFFFFF))),
-        child: ListView(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            children: [
-              _toolBtn(Icons.touch_app_outlined, tool == 'cursor',
-                  () => setState(() {
-                        tool = 'cursor';
-                        draft = null;
-                      })),
-              _toolBtn(Icons.show_chart, tool == 'trend',
-                  () => setState(() => tool = 'trend')),
-              _toolBtn(Icons.horizontal_rule, tool == 'hline',
-                  () => setState(() => tool = 'hline')),
-              _toolBtn(Icons.crop_square, tool == 'rect',
-                  () => setState(() => tool = 'rect')),
-              _toolBtn(Icons.format_line_spacing, tool == 'fib',
-                  () => setState(() => tool = 'fib')),
-              _toolBtn(Icons.undo, false, _undo),
-              _toolBtn(Icons.redo, false, _redo),
-              _toolBtn(Icons.delete_outline, false, _clearAll),
-            ]),
+  Widget _tools() => ToolRail(
+        tool: tool,
+        sel: grpSel,
+        favs: favs,
+        magnet: magnet,
+        stay: stay,
+        lock: lockD,
+        hide: hideD,
+        maxH: max(120.0, _size.height - 44),
+        onTool: _pick,
+        onFav: _toggleFav,
+        onZoom: _zoomIn,
+        onMagnet: () => setState(() => magnet = !magnet),
+        onStay: () => setState(() => stay = !stay),
+        onLock: () => setState(() => lockD = !lockD),
+        onHide: () => setState(() => hideD = !hideD),
+        onTrash: _trashMenu,
+        onUndo: _undo,
+        onRedo: _redo,
+        onFavs: () => showFavDialog(context, favs, tool, _pick),
+        onLayers: () => showLayersDialog(context, drawings, (i) {
+          setState(() => drawings.removeAt(i));
+          _saveDrawings();
+        }),
       );
 
   Widget _posChip(Pos p) {
@@ -618,7 +804,7 @@ class _FullChartState extends State<FullChartPage> {
                               bb: bb,
                               rsi: rsi,
                               macd: macd,
-                              drawings: drawings,
+                              drawings: hideD ? const <Drawing>[] : drawings,
                               draft: draft,
                               cross: cross,
                               position: pos,
@@ -642,7 +828,7 @@ class _FullChartState extends State<FullChartPage> {
                           child: _tools()),
                     ),
                     if (pos != null)
-                      Positioned(left: 52, top: 36, child: _posChip(pos)),
+                      Positioned(left: 70, top: 36, child: _posChip(pos)),
                     if (_hints[tool] != null)
                       Positioned(
                         bottom: 34,
