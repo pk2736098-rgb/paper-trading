@@ -235,6 +235,11 @@ class _FullChartState extends State<FullChartPage> {
     setState(() {
       tool = id;
       draft = null;
+      if (id == 'cursor' || id == 'brush' || id == 'hl' || id == 'eraser') {
+        cross = null;
+      } else {
+        cross ??= Offset(_size.width * 0.5, max(40.0, (_size.height - Geo.timeH) * 0.4));
+      }
       for (var i = 0; i < toolGroups.length; i++) {
         if (toolGroups[i].any((t) => t.id == id)) grpSel[i] = id;
       }
@@ -281,6 +286,12 @@ class _FullChartState extends State<FullChartPage> {
       ]),
     );
   }
+
+  bool get _free => tool == 'brush' || tool == 'hl';
+  bool get _twoTap => isDragTool(tool) && !_free;
+  String? get _hint => _twoTap
+      ? 'Cross line ko ungli se hilao. Tap karke pehla point lagao, phir doosre point par dubara tap karo'
+      : _hints[tool];
 
   Future<String?> _askText() {
     final c = TextEditingController();
@@ -399,7 +410,10 @@ class _FullChartState extends State<FullChartPage> {
         redo.clear();
       }
       draft = null;
-      if (!stay) tool = 'cursor';
+      if (!stay) {
+        tool = 'cursor';
+        cross = null;
+      }
     });
     if (moved) _saveDrawings();
   }
@@ -447,7 +461,10 @@ class _FullChartState extends State<FullChartPage> {
           drawings.add(d);
           redo.clear();
           draft = null;
-          if (!stay) tool = 'cursor';
+          if (!stay) {
+        tool = 'cursor';
+        cross = null;
+      }
         });
         _saveDrawings();
       } else {
@@ -480,7 +497,10 @@ class _FullChartState extends State<FullChartPage> {
     setState(() {
       drawings.add(Drawing(kind, t, p));
       redo.clear();
-      if (!stay) tool = 'cursor';
+      if (!stay) {
+        tool = 'cursor';
+        cross = null;
+      }
     });
     _saveDrawings();
   }
@@ -497,13 +517,13 @@ class _FullChartState extends State<FullChartPage> {
         _zone = 'time';
       }
     }
-    if (_zone == 'body' && isDragTool(tool) && d.pointerCount == 1) {
+    if (_zone == 'body' && _free && d.pointerCount == 1) {
       _beginDraw(d.localFocalPoint);
     }
   }
 
   void _onScaleUpdate(ScaleUpdateDetails d) {
-    if (draft != null && isDragTool(tool)) {
+    if (draft != null && _free) {
       _updateDraw(d.localFocalPoint);
       return;
     }
@@ -519,12 +539,13 @@ class _FullChartState extends State<FullChartPage> {
           max(15.0, candles.length.toDouble())));
       return;
     }
-    if (cross != null && d.pointerCount < 2 && !isDragTool(tool)) {
+    if (cross != null && d.pointerCount < 2 && !_free) {
       final gc = _geo();
       final c0 = cross!;
-      setState(() => cross = Offset(
-          min(max(c0.dx + d.focalPointDelta.dx, 0.0), gc.w),
-          min(max(c0.dy + d.focalPointDelta.dy, 0.0), gc.mainH)));
+      final nc = Offset(min(max(c0.dx + d.focalPointDelta.dx, 0.0), gc.w),
+          min(max(c0.dy + d.focalPointDelta.dy, 0.0), gc.mainH));
+      setState(() => cross = nc);
+      if (draft != null && _twoTap) _updateDraw(nc);
       return;
     }
     if (tool != 'cursor' && d.pointerCount < 2) return;
@@ -544,7 +565,7 @@ class _FullChartState extends State<FullChartPage> {
   }
 
   void _onScaleEnd(ScaleEndDetails d) {
-    if (draft != null && isDragTool(tool)) _endDraw();
+    if (draft != null && _free) _endDraw();
   }
 
   void _onTapUp(TapUpDetails d) {
@@ -555,8 +576,16 @@ class _FullChartState extends State<FullChartPage> {
       });
       return;
     }
-    if (isTapTool(tool)) {
-      _tapTool(d.localPosition);
+    if (_twoTap) {
+      final c = cross ?? d.localPosition;
+      if (draft == null) {
+        _beginDraw(c);
+      } else {
+        _updateDraw(c);
+        _endDraw();
+      }
+    } else if (isTapTool(tool)) {
+      _tapTool(tool == 'eraser' ? d.localPosition : (cross ?? d.localPosition));
     } else if (cross != null) {
       setState(() => cross = null);
     }
@@ -929,7 +958,7 @@ class _FullChartState extends State<FullChartPage> {
                     ),
                     if (pos != null)
                       Positioned(left: 70, top: 36, child: _posChip(pos)),
-                    if (_hints[tool] != null)
+                    if (_hint != null)
                       Positioned(
                         bottom: 34,
                         left: 0,
@@ -941,7 +970,7 @@ class _FullChartState extends State<FullChartPage> {
                             decoration: BoxDecoration(
                                 color: const Color(0xE62F8BFF),
                                 borderRadius: BorderRadius.circular(10)),
-                            child: Text(_hints[tool]!,
+                            child: Text(_hint!,
                                 style: const TextStyle(fontSize: 12)),
                           ),
                         ),
