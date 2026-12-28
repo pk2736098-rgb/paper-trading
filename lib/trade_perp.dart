@@ -885,8 +885,10 @@ class _PerpState extends State<PerpTradePage> {
 
   Widget _sheetBody() {
     final mq = MediaQuery.of(context);
+    final land = mq.size.width > mq.size.height;
     return Container(
-      constraints: BoxConstraints(maxHeight: mq.size.height * 0.92),
+      constraints:
+          BoxConstraints(maxHeight: mq.size.height * (land ? 0.96 : 0.5)),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
             begin: Alignment.topCenter,
@@ -899,27 +901,48 @@ class _PerpState extends State<PerpTradePage> {
           BoxShadow(color: Color(0xCC000000), blurRadius: 30, offset: Offset(0, -8)),
         ],
       ),
-      child: ListenableBuilder(
-        listenable: Listenable.merge([store, market, wstore]),
-        builder: (context, _) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(0, 0, 0, 14 + mq.padding.bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 44,
-              height: 5,
-              margin: const EdgeInsets.only(top: 10, bottom: 14),
-              decoration: BoxDecoration(
-                  color: const Color(0xFF4A4F5C),
-                  borderRadius: BorderRadius.circular(3)),
-            ),
-            _levCard(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: _panelCol(),
-            ),
-          ]),
+      child: Stack(children: [
+        ListenableBuilder(
+          listenable: Listenable.merge([store, market, wstore]),
+          builder: (context, _) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(0, 0, 0, 14 + mq.padding.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const SizedBox(height: 46),
+              _levCard(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: _panelCol(),
+              ),
+            ]),
+          ),
         ),
-      ),
+        Positioned(
+          top: 8,
+          right: 12,
+          child: GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF2B2F3A), Color(0xFF181B22)]),
+                  border: Border.all(color: const Color(0x40FFFFFF)),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: Color(0x99000000),
+                        blurRadius: 6,
+                        offset: Offset(0, 3))
+                  ]),
+              child: const Icon(Icons.close_rounded,
+                  size: 20, color: Colors.white),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -976,6 +999,13 @@ Future<void> showTradeSheet(BuildContext context, String sym, bool long) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width >
+                  MediaQuery.of(context).size.height
+              ? MediaQuery.of(context).size.width * 0.5
+              : MediaQuery.of(context).size.width),
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black54,
       builder: (c) => Padding(

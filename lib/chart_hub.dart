@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'chart_tab.dart';
-import 'chains.dart';
-import 'option_live.dart';
+import 'limit_ui.dart';
 
 class ChartHub extends StatefulWidget {
   final Widget header;
@@ -71,8 +70,8 @@ class _ChartHubState extends State<ChartHub> {
   }
 
   Widget _body() {
-    if (ix == 1) return const FutureChain();
-    if (ix == 2) return const LiveOptionChain();
+    if (ix == 1) return const ComingSoon('Future Chain');
+    if (ix == 2) return const ComingSoon('Option Chain');
     return const ChartTab();
   }
 

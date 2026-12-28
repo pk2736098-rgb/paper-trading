@@ -229,6 +229,7 @@ class _HomeState extends State<Home> {
             child: child!,
           ),
           child: Scaffold(
+            resizeToAvoidBottomInset: false,
             backgroundColor: Colors.transparent,
             body: SafeArea(child: _body()),
             bottomNavigationBar:
