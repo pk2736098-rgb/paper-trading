@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'keep_colors.dart';
 import 'market_data.dart';
 import 'trade_log.dart';
 import 'bonus.dart';
@@ -334,6 +335,63 @@ class _PortfolioPageState extends State<PortfolioPage> {
           child: Text(t,
               style: const TextStyle(color: Colors.grey, fontSize: 15))));
 
+  void _closeAll() {
+    showDialog<void>(
+      context: context,
+      builder: (dc) => AlertDialog(
+        title: const Text('Sab position band karein?'),
+        content: Text('${store.pos.length} open position abhi ke bhav par band ho jayengi.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dc), child: const Text('Nahi')),
+          FilledButton(
+              onPressed: () {
+                Navigator.pop(dc);
+                final m = store.closeAll();
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(m)));
+              },
+              child: const Text('Haan, close all')),
+        ],
+      ),
+    );
+  }
+
+  Widget _closeAllBtn(int n) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: KeepColors(
+          child: GestureDetector(
+            onTap: _closeAll,
+            child: Container(
+              height: 46,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(23),
+                gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFFF5A5F), Color(0xFFD62839)]),
+                boxShadow: const [
+                  BoxShadow(
+                      color: Color(0x66D62839),
+                      blurRadius: 12,
+                      offset: Offset(0, 4))
+                ],
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 8),
+                Text('Close All ($n)',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _list() {
     if (view == 0) {
       final keys = store.pos.keys.toList();
@@ -342,7 +400,10 @@ class _PortfolioPageState extends State<PortfolioPage> {
       }
       return ListView(
           padding: const EdgeInsets.only(bottom: 14),
-          children: [for (final s in keys) _openCard(s)]);
+          children: [
+            _closeAllBtn(keys.length),
+            for (final s in keys) _openCard(s)
+          ]);
     }
     final rs = tradeLog.recs;
     if (rs.isEmpty) {

@@ -218,6 +218,21 @@ class Store extends ChangeNotifier {
     return 'Position band: ${money(profit)}';
   }
 
+  String closeAll() {
+    if (!online) return 'Internet check karo';
+    var n = 0;
+    var tot = 0.0;
+    for (final s in pos.keys.toList()) {
+      final pr = price[s];
+      if (pr == null) continue;
+      tot += (pr - pos[s]!.entry) * pos[s]!.qty;
+      closeAt(s, 'Closed', pr);
+      n++;
+    }
+    notifyListeners();
+    return n == 0 ? 'Koi position band nahi hui' : '$n position band: ${money(tot)}';
+  }
+
   String open(String s, bool long, double q, int lev, double? sl, double? tp) {
     final p = price[s];
     if (!online || p == null) return 'Internet check karo';

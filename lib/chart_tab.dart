@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'common.dart';
+import 'keep_colors.dart';
 import 'market_data.dart';
 import 'logos.dart';
 import 'perp_widgets.dart';
@@ -308,7 +309,7 @@ class _ChartTabState extends State<ChartTab> {
             context,
             MaterialPageRoute(
                 builder: (_) => PerpTradePage(sym, startLong: isLong))),
-        child: Container(
+        child: KeepColors(child: Container(
           height: 54,
           margin: EdgeInsets.only(right: isLong ? 10 : 0),
           decoration: BoxDecoration(
@@ -334,7 +335,7 @@ class _ChartTabState extends State<ChartTab> {
                     fontWeight: FontWeight.w800,
                     color: Colors.white)),
           ]),
-        ),
+        )),
       ),
     );
   }

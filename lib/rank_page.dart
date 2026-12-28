@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'keep_colors.dart';
 import 'auth.dart';
 import 'watch.dart' show box;
 
@@ -45,9 +46,9 @@ class RankBoard extends StatelessWidget {
     final rad = rank == 1 ? 30.0 : 24.0;
     return Expanded(
       child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-        Icon(Icons.emoji_events, color: col, size: rank == 1 ? 34 : 26),
+        KeepColors(child: Icon(Icons.emoji_events, color: col, size: rank == 1 ? 34 : 26)),
         const SizedBox(height: 4),
-        Container(
+        KeepColors(child: Container(
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -58,8 +59,10 @@ class RankBoard extends StatelessWidget {
                   r.me ? const Color(0xFF2B4FB8) : const Color(0xFF1A2032),
               child: Text(r.n.substring(0, 1).toUpperCase(),
                   style: TextStyle(
-                      fontSize: rad * 0.8, fontWeight: FontWeight.bold))),
-        ),
+                      fontSize: rad * 0.8,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white))),
+        )),
         const SizedBox(height: 6),
         Text(r.me ? 'Aap (${r.n})' : r.n,
             maxLines: 1,
@@ -75,7 +78,7 @@ class RankBoard extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.4)),
         const SizedBox(height: 6),
-        Container(
+        KeepColors(child: Container(
           height: h,
           margin: const EdgeInsets.symmetric(horizontal: 6),
           alignment: Alignment.center,
@@ -91,7 +94,7 @@ class RankBoard extends StatelessWidget {
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFF101216))),
-        ),
+        )),
       ]),
     );
   }

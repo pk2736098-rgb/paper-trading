@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'common.dart';
+import 'keep_colors.dart';
 import 'painters.dart';
 import 'watch.dart';
 import 'market_data.dart';
@@ -210,7 +211,8 @@ class _MarketPageState extends State<MarketPage> {
                   SizedBox(
                       height: 32,
                       child: Align(
-                          alignment: Alignment.centerLeft, child: icon)),
+                          alignment: Alignment.centerLeft,
+                          child: KeepColors(child: icon))),
                   const SizedBox(height: 8),
                   Text(title,
                       style: const TextStyle(
