@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'common.dart';
+import 'premium_ui.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'market_page.dart';
@@ -41,6 +42,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     auth.load();
     tradeLog.load();
     bonus.load();
+    premium.load();
   }
 
   @override
@@ -164,7 +166,8 @@ class _HomeState extends State<Home> {
   // Upar ka hissa fixed. Neeche ka hissa scroll hota hai:
   // sections, phir ads ki khali jagah, phir PT Pro Max.
   // Aakhir tak scroll karne par PT Pro Max Total value box ke neeche aa jata hai.
-  Widget _homeTab() => Padding(
+  Widget _homeTab() => Stack(fit: StackFit.expand, children: [
+        Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
         child: Column(children: [
           brandHeader(),
@@ -186,7 +189,17 @@ class _HomeState extends State<Home> {
             ),
           ),
         ]),
-      );
+      ),
+        Positioned(
+          right: 16,
+          top: 232,
+          child: ListenableBuilder(
+            listenable: premium,
+            builder: (c, _) =>
+                premium.isPremium ? const SizedBox.shrink() : const RemoveAdsButton(),
+          ),
+        ),
+      ]);
 
   List<Widget> watchlist() => [
         header('Watchlist'),
@@ -209,7 +222,7 @@ class _HomeState extends State<Home> {
         return PortfolioPage(
             header: header('Portfolio', extra: const JournalButton()));
       default:
-        return ProfilePage(header: header('Profile'));
+        return ProfilePage(header: header('Profile', extra: const AddMoneyButton()));
     }
   }
 
