@@ -23,19 +23,26 @@ class Drawing {
   final String kind;
   double t1, p1, t2, p2;
   List<double>? pts;
+  int color = 0;
+  double width = 0;
   Drawing(this.kind, this.t1, this.p1, [double? t2, double? p2, this.pts])
       : t2 = t2 ?? t1,
         p2 = p2 ?? p1;
-  List<dynamic> toJson() => [kind, t1, p1, t2, p2, if (pts != null) pts];
-  factory Drawing.fromJson(List<dynamic> j) => Drawing(
-      j[0] as String,
-      (j[1] as num).toDouble(),
-      (j[2] as num).toDouble(),
-      (j[3] as num).toDouble(),
-      (j[4] as num).toDouble(),
-      (j.length > 5 && j[5] is List)
-          ? [for (final e in (j[5] as List)) (e as num).toDouble()]
-          : null);
+  List<dynamic> toJson() => [kind, t1, p1, t2, p2, pts, color, width];
+  factory Drawing.fromJson(List<dynamic> j) {
+    final d = Drawing(
+        j[0] as String,
+        (j[1] as num).toDouble(),
+        (j[2] as num).toDouble(),
+        (j[3] as num).toDouble(),
+        (j[4] as num).toDouble(),
+        (j.length > 5 && j[5] is List)
+            ? [for (final e in (j[5] as List)) (e as num).toDouble()]
+            : null);
+    if (j.length > 6 && j[6] is num) d.color = (j[6] as num).toInt();
+    if (j.length > 7 && j[7] is num) d.width = (j[7] as num).toDouble();
+    return d;
+  }
 }
 
 const _mon = [

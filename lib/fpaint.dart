@@ -19,6 +19,7 @@ class FChartPainter extends CustomPainter {
   final bool vol, ma, ema, bb, rsi, macd;
   final List<Drawing> drawings;
   final Drawing? draft;
+  final Drawing? selected;
   final Offset? cross;
   final Pos? position;
   final List<LimitOrder> orders;
@@ -42,6 +43,7 @@ class FChartPainter extends CustomPainter {
     required this.draft,
     required this.cross,
     required this.position,
+    this.selected,
     this.orders = const [],
     this.vz = 1.0,
     this.vc = 0.0,
@@ -269,7 +271,7 @@ class FChartPainter extends CustomPainter {
       _poly(canvas, bo.low, g.yOf, g, a, b, _blue, 1.2);
     }
 
-    void drawOne(Drawing d) {
+    void drawOne0(Drawing d) {
       if (drawExtra(canvas, g, d, w, mh)) return;
       final x1 = g.xOf(g.idxOfTime(d.t1)), x2 = g.xOf(g.idxOfTime(d.t2));
       final y1 = g.yOf(d.p1), y2 = g.yOf(d.p2);
@@ -277,14 +279,14 @@ class FChartPainter extends CustomPainter {
         canvas.drawLine(Offset(0, y1), Offset(w, y1),
             Paint()
               ..color = _orange
-              ..strokeWidth = 1.4);
+              ..strokeWidth = 1.4 * dwMul);
         _tags.add(() => _text(canvas, priceText(d.p1), Offset(w + 4, y1 - 6),
             col: Colors.black, back: _orange));
       } else if (d.kind == 'trend') {
         canvas.drawLine(Offset(x1, y1), Offset(x2, y2),
             Paint()
               ..color = _blue
-              ..strokeWidth = 2);
+              ..strokeWidth = 2 * dwMul);
         canvas.drawCircle(Offset(x1, y1), 4, Paint()..color = _blue);
         canvas.drawCircle(Offset(x2, y2), 4, Paint()..color = _blue);
       } else if (d.kind == 'rect') {
@@ -295,7 +297,7 @@ class FChartPainter extends CustomPainter {
             Paint()
               ..color = _blue
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.4);
+              ..strokeWidth = 1.4 * dwMul);
       } else if (d.kind == 'fib') {
         const lv = [0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0];
         const cols = [
@@ -325,11 +327,32 @@ class FChartPainter extends CustomPainter {
       }
     }
 
+    void drawOne(Drawing d) {
+      dwMul = d.width > 0 ? d.width / 2 : 1.0;
+      if (d.color != 0) {
+        canvas.saveLayer(
+            Rect.fromLTWH(-60, -60, w + 120, mh + 120),
+            Paint()
+              ..colorFilter =
+                  ColorFilter.mode(Color(d.color), BlendMode.srcIn));
+        drawOne0(d);
+        canvas.restore();
+      } else {
+        drawOne0(d);
+      }
+      dwMul = 1.0;
+    }
+
     for (final d in drawings) {
       drawOne(d);
     }
     final dr = draft;
-    if (dr != null) drawOne(dr);
+    if (dr != null) {
+      drawOne(dr);
+      drawHandles(canvas, g, dr, w);
+    }
+    final sd = selected;
+    if (sd != null) drawHandles(canvas, g, sd, w);
 
     final ps = position;
     if (ps != null) {

@@ -27,9 +27,11 @@ void _lbl(Canvas canvas, String t, Offset at,
   tp.paint(canvas, at);
 }
 
+double dwMul = 1.0;
+
 Paint _ln(Color c, [double w = 2]) => Paint()
   ..color = c
-  ..strokeWidth = w
+  ..strokeWidth = w * dwMul
   ..style = PaintingStyle.stroke
   ..strokeCap = StrokeCap.round;
 
@@ -436,4 +438,103 @@ double hitDist(Geo g, Drawing d, Offset q, double w, double mh) {
   }
   // text, emoji, note, pin, arrows ... : ek point
   return max(0.0, (q - Offset(x1, y1 - 12)).distance - 20);
+}
+
+const _multiKinds = {'xabcd', 'abcd', 'elliott', 'path', 'brush', 'hl'};
+
+bool _oneAnchor(String k) =>
+    const {'hline', 'hray', 'vline', 'crossline', 'pnote', 'arrup', 'arrdn',
+      'arrlf', 'arrrt'}.contains(k) ||
+    k.startsWith('text:') ||
+    k.startsWith('emoji:') ||
+    k.startsWith('note:') ||
+    k.startsWith('pin:') ||
+    k.startsWith('cmt:');
+
+Offset _px(Geo g, double t, double p) => Offset(g.xOf(g.idxOfTime(t)), g.yOf(p));
+
+// Drawing ke pakadne wale gol point (pixel me)
+List<Offset> anchorsPx(Geo g, Drawing d, double w) {
+  final k = d.kind;
+  if (_multiKinds.contains(k)) {
+    final pp = d.pts ?? <double>[];
+    final all = <Offset>[
+      for (var i = 0; i + 1 < pp.length; i += 2) _px(g, pp[i], pp[i + 1])
+    ];
+    if ((k == 'brush' || k == 'hl') && all.length > 1) {
+      return [all.first, all.last];
+    }
+    return all;
+  }
+  final a = _px(g, d.t1, d.p1);
+  if (_oneAnchor(k)) {
+    return [Offset(min(max(a.dx, 14.0), max(15.0, w - 14)), a.dy)];
+  }
+  return [a, _px(g, d.t2, d.p2)];
+}
+
+void moveAnchor(Geo g, Drawing d, int i, Offset px) {
+  final t = g.timeOfIdx(g.idxOf(px.dx)), p = g.pOf(px.dy);
+  final k = d.kind;
+  if (_multiKinds.contains(k)) {
+    final pp = d.pts;
+    if (pp == null || pp.isEmpty) return;
+    var idx = i * 2;
+    if ((k == 'brush' || k == 'hl') && i == 1) idx = pp.length - 2;
+    if (idx + 1 < pp.length) {
+      pp[idx] = t;
+      pp[idx + 1] = p;
+    }
+    return;
+  }
+  if (i == 0) {
+    d.t1 = t;
+    d.p1 = p;
+    if (_oneAnchor(k)) {
+      d.t2 = t;
+      d.p2 = p;
+    }
+  } else {
+    d.t2 = t;
+    d.p2 = p;
+  }
+}
+
+void shiftDrawing(Geo g, Drawing d, Offset dl) {
+  void mv(double t, double p, void Function(double, double) set) {
+    final o = _px(g, t, p) + dl;
+    set(g.timeOfIdx(g.idxOf(o.dx)), g.pOf(o.dy));
+  }
+
+  mv(d.t1, d.p1, (t, p) {
+    d.t1 = t;
+    d.p1 = p;
+  });
+  mv(d.t2, d.p2, (t, p) {
+    d.t2 = t;
+    d.p2 = p;
+  });
+  if (_multiKinds.contains(d.kind) && d.pts != null) {
+    final pp = d.pts!;
+    for (var i = 0; i + 1 < pp.length; i += 2) {
+      mv(pp[i], pp[i + 1], (t, p) {
+        pp[i] = t;
+        pp[i + 1] = p;
+      });
+    }
+  }
+}
+
+void drawHandles(Canvas canvas, Geo g, Drawing d, double w) {
+  for (final o in anchorsPx(g, d, w)) {
+    canvas.drawCircle(o, 10, Paint()..color = const Color(0x402962FF));
+    canvas.drawCircle(o, 6, Paint()..color = Colors.white);
+    canvas.drawCircle(
+        o,
+        6,
+        Paint()
+          ..color = const Color(0xFF2962FF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+  }
 }

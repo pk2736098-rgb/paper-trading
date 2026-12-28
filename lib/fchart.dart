@@ -85,6 +85,8 @@ class _FullChartState extends State<FullChartPage> {
   List<Drawing> drawings = [];
   final List<Drawing> redo = [];
   Offset? cross;
+  Drawing? sel;
+  int _dh = -2;
   bool landscape = true;
   Size _size = Size.zero;
   Timer? timer;
@@ -235,6 +237,7 @@ class _FullChartState extends State<FullChartPage> {
     setState(() {
       tool = id;
       draft = null;
+      sel = null;
       if (id == 'cursor' || id == 'brush' || id == 'hl' || id == 'eraser') {
         cross = null;
       } else {
@@ -284,6 +287,136 @@ class _FullChartState extends State<FullChartPage> {
             },
             child: const Text('Saare indicators (Volume chhodkar)')),
       ]),
+    );
+  }
+
+  static const _palette = [
+    0xFFFFFFFF, 0xFF9598A1, 0xFFF7525F, 0xFFFF9800, 0xFFFFEB3B, 0xFF4CAF50,
+    0xFF26A69A, 0xFF00BCD4, 0xFF2962FF, 0xFF7E57C2, 0xFFE91E63, 0xFF8D6E63,
+  ];
+  static const _widths = [1.0, 2.0, 3.0, 4.0, 6.0];
+
+  Widget _selBtn(Widget c, VoidCallback f) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: f,
+        child: Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            child: c),
+      );
+
+  Widget _selBar(Drawing d) {
+    final col = Color(d.color != 0 ? d.color : 0xFF2F8BFF);
+    final wpx = d.width > 0 ? d.width : 2.0;
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF23262E), Color(0xFF1A1D24)]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x2EFFFFFF)),
+        boxShadow: const [
+          BoxShadow(color: Color(0xB3000000), blurRadius: 14, offset: Offset(0, 4))
+        ],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(width: 6),
+        const Icon(Icons.drag_indicator, size: 18, color: Color(0xFF6B7080)),
+        _selBtn(
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                  color: col,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white70, width: 1.5)),
+            ),
+            () => _pickColor(d)),
+        _selBtn(
+            Text('${wpx.toStringAsFixed(0)}px',
+                style: const TextStyle(
+                    color: Color(0xFFE6E8ED),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600)), () {
+          final i = _widths.indexOf(wpx);
+          setState(() => d.width = _widths[(i + 1) % _widths.length]);
+          _saveDrawings();
+        }),
+        _selBtn(const Icon(Icons.copy_rounded, size: 20, color: Color(0xFFD1D4DC)),
+            () {
+          final g = _geo();
+          final c = Drawing(d.kind, d.t1, d.p1, d.t2, d.p2,
+              d.pts == null ? null : List<double>.from(d.pts!));
+          c.color = d.color;
+          c.width = d.width;
+          shiftDrawing(g, c, const Offset(22, 22));
+          setState(() {
+            drawings.add(c);
+            sel = c;
+          });
+          _saveDrawings();
+        }),
+        _selBtn(
+            const Icon(Icons.delete_outline_rounded,
+                size: 22, color: Color(0xFFF7525F)), () {
+          setState(() {
+            drawings.remove(d);
+            sel = null;
+          });
+          _saveDrawings();
+        }),
+        _selBtn(const Icon(Icons.close_rounded, size: 20, color: Color(0xFF9AA0AE)),
+            () => setState(() => sel = null)),
+      ]),
+    );
+  }
+
+  void _pickColor(Drawing d) {
+    showDialog<void>(
+      context: context,
+      builder: (dc) => AlertDialog(
+        backgroundColor: const Color(0xFF1C1F27),
+        title: const Text('Rang chuno', style: TextStyle(fontSize: 16)),
+        content: Wrap(spacing: 12, runSpacing: 12, children: [
+          for (final c in _palette)
+            GestureDetector(
+              onTap: () {
+                Navigator.pop(dc);
+                setState(() => d.color = c);
+                _saveDrawings();
+              },
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                    color: Color(c),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: d.color == c ? Colors.orange : Colors.white24,
+                        width: d.color == c ? 3 : 1)),
+              ),
+            ),
+          GestureDetector(
+            onTap: () {
+              Navigator.pop(dc);
+              setState(() => d.color = 0);
+              _saveDrawings();
+            },
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(color: Colors.white24)),
+              child: const Text('Default'),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 
@@ -407,6 +540,7 @@ class _FullChartState extends State<FullChartPage> {
     setState(() {
       if (moved) {
         drawings.add(d);
+        sel = d;
         redo.clear();
       }
       draft = null;
@@ -459,6 +593,7 @@ class _FullChartState extends State<FullChartPage> {
       if (done) {
         setState(() {
           drawings.add(d);
+          sel = d;
           redo.clear();
           draft = null;
           if (!stay) {
@@ -495,7 +630,9 @@ class _FullChartState extends State<FullChartPage> {
     }
     if (!mounted) return;
     setState(() {
-      drawings.add(Drawing(kind, t, p));
+      final nd = Drawing(kind, t, p);
+      drawings.add(nd);
+      sel = nd;
       redo.clear();
       if (!stay) {
         tool = 'cursor';
@@ -517,6 +654,28 @@ class _FullChartState extends State<FullChartPage> {
         _zone = 'time';
       }
     }
+    _dh = -2;
+    final sd0 = sel;
+    if (tool == 'cursor' && _zone == 'body' && d.pointerCount == 1 &&
+        sd0 != null && drawings.contains(sd0) && !lockD && !hideD &&
+        _size.width > 120) {
+      final g0 = _geo();
+      final an = anchorsPx(g0, sd0, g0.w);
+      var bi = -1;
+      var bd = 32.0;
+      for (var i = 0; i < an.length; i++) {
+        final dd = (an[i] - d.localFocalPoint).distance;
+        if (dd < bd) {
+          bd = dd;
+          bi = i;
+        }
+      }
+      if (bi >= 0) {
+        _dh = bi;
+      } else if (hitDist(g0, sd0, d.localFocalPoint, g0.w, g0.mainH) < 26) {
+        _dh = -1;
+      }
+    }
     if (_zone == 'body' && _free && d.pointerCount == 1) {
       _beginDraw(d.localFocalPoint);
     }
@@ -525,6 +684,17 @@ class _FullChartState extends State<FullChartPage> {
   void _onScaleUpdate(ScaleUpdateDetails d) {
     if (draft != null && _free) {
       _updateDraw(d.localFocalPoint);
+      return;
+    }
+    if (_dh != -2 && sel != null && d.pointerCount < 2) {
+      final gm = _geo();
+      setState(() {
+        if (_dh == -1) {
+          shiftDrawing(gm, sel!, d.focalPointDelta);
+        } else {
+          moveAnchor(gm, sel!, _dh, d.localFocalPoint);
+        }
+      });
       return;
     }
     if (_size.width < 120 || candles.isEmpty) return;
@@ -565,6 +735,10 @@ class _FullChartState extends State<FullChartPage> {
   }
 
   void _onScaleEnd(ScaleEndDetails d) {
+    if (_dh != -2) {
+      _dh = -2;
+      _saveDrawings();
+    }
     if (draft != null && _free) _endDraw();
   }
 
@@ -586,6 +760,23 @@ class _FullChartState extends State<FullChartPage> {
       }
     } else if (isTapTool(tool)) {
       _tapTool(tool == 'eraser' ? d.localPosition : (cross ?? d.localPosition));
+    } else if (tool == 'cursor') {
+      final g = _geo();
+      Drawing? best;
+      var bd = 24.0;
+      if (!hideD && _size.width > 120) {
+        for (final dd in drawings) {
+          final x = hitDist(g, dd, d.localPosition, g.w, g.mainH);
+          if (x <= bd) {
+            bd = x;
+            best = dd;
+          }
+        }
+      }
+      setState(() {
+        sel = best;
+        cross = null;
+      });
     } else if (cross != null) {
       setState(() => cross = null);
     }
@@ -934,6 +1125,7 @@ class _FullChartState extends State<FullChartPage> {
                               macd: macd,
                               drawings: hideD ? const <Drawing>[] : drawings,
                               draft: draft,
+                              selected: (sel != null && drawings.contains(sel) && !hideD) ? sel : null,
                               cross: cross,
                               position: pos,
                               vz: vz,
@@ -947,6 +1139,13 @@ class _FullChartState extends State<FullChartPage> {
                         );
                       }),
                     ),
+                    if (sel != null && drawings.contains(sel) && !hideD && !lockD)
+                      Positioned(
+                        top: 44,
+                        left: 70,
+                        right: 70,
+                        child: Center(child: _selBar(sel!)),
+                      ),
                     Positioned(
                       left: 4,
                       top: 4,
