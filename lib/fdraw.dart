@@ -538,3 +538,11 @@ void drawHandles(Canvas canvas, Geo g, Drawing d, double w) {
           ..strokeWidth = 2);
   }
 }
+
+// TP/SL chip (jab set na ho) ki jagah, entry se thoda upar/neeche
+double posChipY(Geo g, Pos ps, bool isTp, double mh) {
+  final dir = ps.qty > 0 ? 1.0 : -1.0;
+  final ye = g.yOf(ps.entry);
+  final y = isTp ? ye - dir * 46 : ye + dir * 46;
+  return min(max(y, 16.0), max(20.0, mh - 16));
+}

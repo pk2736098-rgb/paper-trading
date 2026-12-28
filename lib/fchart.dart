@@ -87,6 +87,7 @@ class _FullChartState extends State<FullChartPage> {
   Offset? cross;
   Drawing? sel;
   int _dh = -2;
+  String _pd = '';
   bool landscape = true;
   Size _size = Size.zero;
   Timer? timer;
@@ -676,6 +677,22 @@ class _FullChartState extends State<FullChartPage> {
         _dh = -1;
       }
     }
+    _pd = '';
+    final ps0 = store.pos[sym];
+    if (ps0 != null && _dh == -2 && tool == 'cursor' && _zone == 'body' &&
+        d.pointerCount == 1 && _size.width > 120) {
+      final gp = _geo();
+      var bestD = 26.0;
+      for (final isTp in [true, false]) {
+        final v = isTp ? ps0.tp : ps0.sl;
+        final y = v != null ? gp.yOf(v) : posChipY(gp, ps0, isTp, gp.mainH);
+        final dd = (d.localFocalPoint.dy - y).abs();
+        if (dd < bestD && d.localFocalPoint.dx > gp.w * 0.5) {
+          bestD = dd;
+          _pd = isTp ? 'tp' : 'sl';
+        }
+      }
+    }
     if (_zone == 'body' && _free && d.pointerCount == 1) {
       _beginDraw(d.localFocalPoint);
     }
@@ -684,6 +701,22 @@ class _FullChartState extends State<FullChartPage> {
   void _onScaleUpdate(ScaleUpdateDetails d) {
     if (draft != null && _free) {
       _updateDraw(d.localFocalPoint);
+      return;
+    }
+    if (_pd != '' && d.pointerCount < 2) {
+      final psd = store.pos[sym];
+      if (psd != null) {
+        final gp = _geo();
+        final pr = gp.pOf(min(max(d.localFocalPoint.dy, 0.0), gp.mainH));
+        final lg = psd.qty > 0;
+        setState(() {
+          if (_pd == 'tp') {
+            psd.tp = lg ? max(pr, psd.entry * 1.0001) : min(pr, psd.entry * 0.9999);
+          } else {
+            psd.sl = lg ? min(pr, psd.entry * 0.9999) : max(pr, psd.entry * 1.0001);
+          }
+        });
+      }
       return;
     }
     if (_dh != -2 && sel != null && d.pointerCount < 2) {
@@ -735,6 +768,10 @@ class _FullChartState extends State<FullChartPage> {
   }
 
   void _onScaleEnd(ScaleEndDetails d) {
+    if (_pd != '') {
+      _pd = '';
+      store.save();
+    }
     if (_dh != -2) {
       _dh = -2;
       _saveDrawings();
@@ -749,6 +786,25 @@ class _FullChartState extends State<FullChartPage> {
         vc = 0.0;
       });
       return;
+    }
+    final psT = store.pos[sym];
+    if (psT != null && tool == 'cursor' && _size.width > 120) {
+      final gt = _geo();
+      for (final isTp in [true, false]) {
+        final v = isTp ? psT.tp : psT.sl;
+        if (v == null) continue;
+        if ((d.localPosition - Offset(20, gt.yOf(v))).distance < 24) {
+          setState(() {
+            if (isTp) {
+              psT.tp = null;
+            } else {
+              psT.sl = null;
+            }
+          });
+          store.save();
+          return;
+        }
+      }
     }
     if (_twoTap) {
       final c = cross ?? d.localPosition;

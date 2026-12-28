@@ -357,32 +357,208 @@ class FChartPainter extends CustomPainter {
     final ps = position;
     if (ps != null) {
       final isLong = ps.qty > 0;
-      final profit = (last - ps.entry) * ps.qty;
-      final pct = ps.margin == 0 ? 0.0 : profit / ps.margin * 100;
       final dir = isLong ? 1.0 : -1.0;
-      final liqP = ps.entry - dir * 0.9 * ps.margin / ps.qty.abs();
-      void level(double price, Color col, Color tagBack, String tag) {
-        final y = g.yOf(price);
-        if (y < -4 || y > mh + 4) return;
-        _dash(canvas, Offset(0, y), Offset(w, y),
+      final q = ps.qty.abs();
+      final qs = q >= 1 ? q.toStringAsFixed(2) : q.toStringAsFixed(4);
+      final ye = g.yOf(ps.entry);
+      final cxl = w - 14;
+      const cBlue = Color(0xFF2962FF);
+      const cGreen = Color(0xFF26A69A);
+      const cOr = Color(0xFFFF9800);
+      const cBg = Color(0xFF131722);
+      String usd(double v) =>
+          '${v < 0 ? '\u2212' : '+'}${v.abs().toStringAsFixed(2)} USD';
+      final profit = (last - ps.entry) * ps.qty;
+      final tpv = ps.tp, slv = ps.sl;
+      final yt = tpv != null ? g.yOf(tpv) : null;
+      final ysl = slv != null ? g.yOf(slv) : null;
+
+      if (yt != null) {
+        canvas.drawRect(Rect.fromLTRB(0, min(ye, yt), w, max(ye, yt)),
+            Paint()..color = cGreen.withAlpha(40));
+      }
+      if (ysl != null) {
+        canvas.drawRect(Rect.fromLTRB(0, min(ye, ysl), w, max(ye, ysl)),
+            Paint()..color = cOr.withAlpha(36));
+      }
+      var y0 = ye, y1 = ye;
+      if (yt != null) {
+        y0 = min(y0, yt);
+        y1 = max(y1, yt);
+      }
+      if (ysl != null) {
+        y0 = min(y0, ysl);
+        y1 = max(y1, ysl);
+      }
+      final lineP = Paint()
+        ..color = cBlue
+        ..strokeWidth = 1.3;
+      canvas.drawLine(Offset(0, ye), Offset(w, ye), lineP);
+      if (y1 > y0) canvas.drawLine(Offset(cxl, y0), Offset(cxl, y1), lineP);
+
+      void dot(double y, Color c, bool filled) {
+        canvas.drawCircle(Offset(cxl, y), 5, Paint()..color = filled ? c : cBg);
+        canvas.drawCircle(
+            Offset(cxl, y),
+            5,
             Paint()
-              ..color = col
-              ..strokeWidth = 1.3);
-        _text(canvas, tag, Offset(60, y - 15), col: Colors.white, back: tagBack);
-        _tags.add(() => _text(canvas, priceText(price), Offset(w + 4, y - 6),
-            col: Colors.black, back: col));
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.6);
       }
 
-      level(
-          ps.entry,
-          gold,
-          tone(profit),
-          '${isLong ? 'LONG' : 'SHORT'} ${ps.lev}x  ${ps.qty.abs().toStringAsFixed(4)}  ${profit < 0 ? '-' : '+'}\$${profit.abs().toStringAsFixed(2)} (${pct.toStringAsFixed(1)}%)');
-      final sl = ps.sl;
-      if (sl != null) level(sl, red, red, 'SL');
-      final tp = ps.tp;
-      if (tp != null) level(tp, green, green, 'TP');
-      level(liqP, Colors.orange, Colors.orange, 'LIQ');
+      void outTag(String t, double y, Color c) {
+        final tp = TextPainter(
+            text: TextSpan(
+                text: t,
+                style: TextStyle(
+                    color: c, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        final r = RRect.fromRectAndRadius(
+            Rect.fromLTWH(w + 2, y - tp.height / 2 - 3, tp.width + 12,
+                tp.height + 6),
+            const Radius.circular(6));
+        canvas.drawRRect(r, Paint()..color = cBg);
+        canvas.drawRRect(
+            r,
+            Paint()
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.4);
+        tp.paint(canvas, Offset(w + 8, y - tp.height / 2));
+      }
+
+      void box(double y, Color c, String? left, String right, Color tc,
+          bool arrow) {
+        final rp = TextPainter(
+            text: TextSpan(
+                text: right,
+                style: TextStyle(
+                    color: tc, fontSize: 12.5, fontWeight: FontWeight.w700)),
+            textDirection: TextDirection.ltr)
+          ..layout();
+        TextPainter? lp;
+        if (left != null) {
+          lp = TextPainter(
+              text: TextSpan(
+                  text: left,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800)),
+              textDirection: TextDirection.ltr)
+            ..layout();
+        }
+        final lw = lp != null ? max(26.0, lp.width + 14) : 24.0;
+        final rx = w - 32;
+        final total = lw + rp.width + 20;
+        final x0 = rx - total;
+        final path = Path();
+        if (arrow) {
+          path
+            ..moveTo(x0, y - 12)
+            ..lineTo(rx - 8, y - 12)
+            ..lineTo(rx, y)
+            ..lineTo(rx - 8, y + 12)
+            ..lineTo(x0, y + 12)
+            ..close();
+        } else {
+          path.addRRect(RRect.fromLTRBR(
+              x0, y - 12, rx, y + 12, const Radius.circular(5)));
+        }
+        canvas.drawPath(path, Paint()..color = cBg);
+        canvas.save();
+        canvas.clipPath(path);
+        canvas.drawRect(Rect.fromLTRB(x0, y - 12, x0 + lw, y + 12),
+            Paint()..color = c);
+        canvas.restore();
+        canvas.drawPath(
+            path,
+            Paint()
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5);
+        if (lp != null) {
+          lp.paint(canvas, Offset(x0 + (lw - lp.width) / 2, y - lp.height / 2));
+        } else {
+          final gp = Paint()..color = Colors.white;
+          for (var i = 0; i < 2; i++) {
+            for (var j = 0; j < 3; j++) {
+              canvas.drawCircle(
+                  Offset(x0 + lw / 2 - 3 + i * 6, y - 6 + j * 6), 1.3, gp);
+            }
+          }
+        }
+        rp.paint(canvas, Offset(x0 + lw + 9, y - rp.height / 2));
+      }
+
+      void minus(double y, Color c) {
+        canvas.drawCircle(Offset(20, y), 11, Paint()..color = cBg);
+        canvas.drawCircle(
+            Offset(20, y),
+            11,
+            Paint()
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5);
+        canvas.drawLine(
+            Offset(15, y),
+            Offset(25, y),
+            Paint()
+              ..color = c
+              ..strokeWidth = 1.7
+              ..strokeCap = StrokeCap.round);
+      }
+
+      // TP
+      if (yt != null) {
+        _dash(canvas, Offset(0, yt), Offset(w, yt),
+            Paint()
+              ..color = cGreen
+              ..strokeWidth = 1.4);
+        box(yt, cGreen, null, '$qs  |  ${usd((tpv! - ps.entry) * ps.qty)}',
+            cGreen, true);
+        dot(yt, cGreen, true);
+        minus(yt, cGreen);
+        _tags.add(() => outTag(priceText(tpv!), yt, cGreen));
+      } else {
+        box(posChipY(g, ps, true, mh), const Color(0xFF6B7080), null, 'TP',
+            const Color(0xFF9AA0AE), true);
+      }
+      // SL
+      if (ysl != null) {
+        _dash(canvas, Offset(0, ysl), Offset(w, ysl),
+            Paint()
+              ..color = cOr
+              ..strokeWidth = 1.4);
+        box(ysl, cOr, null, '$qs  |  ${usd((slv! - ps.entry) * ps.qty)}', cOr,
+            true);
+        dot(ysl, cOr, false);
+        minus(ysl, cOr);
+        _tags.add(() => outTag(priceText(slv!), ysl, cOr));
+      } else {
+        box(posChipY(g, ps, false, mh), const Color(0xFF6B7080), null, 'SL',
+            const Color(0xFF9AA0AE), true);
+      }
+      // Entry
+      box(ye, cBlue, qs, usd(profit), profit >= 0 ? cGreen : red, false);
+      dot(ye, cBlue, true);
+      _tags.add(() => _pill(canvas, priceText(ps.entry), Offset(w + 2, ye), cBlue));
+
+      // Liquidation
+      final liqP = ps.entry - dir * 0.9 * ps.margin / ps.qty.abs();
+      final yl = g.yOf(liqP);
+      if (yl >= -4 && yl <= mh + 4) {
+        _dash(canvas, Offset(0, yl), Offset(w, yl),
+            Paint()
+              ..color = Colors.orange.withAlpha(200)
+              ..strokeWidth = 1.2);
+        _text(canvas, 'LIQ', Offset(40, yl - 15),
+            col: Colors.white, back: Colors.orange);
+        _tags.add(() => _text(canvas, priceText(liqP), Offset(w + 4, yl - 6),
+            col: Colors.black, back: Colors.orange));
+      }
     }
 
     for (final o in orders) {
