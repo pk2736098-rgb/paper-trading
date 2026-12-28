@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'bonus.dart';
+import 'common.dart';
 import 'keep_colors.dart';
 
 const _gold1 = Color(0xFFFFE08A);
@@ -225,47 +226,106 @@ class AddMoneyButton extends StatelessWidget {
 }
 
 void showAddMoney(BuildContext context) {
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    builder: (sc) => Container(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1B1E26), Color(0xFF0B0C10)]),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-        border: Border(top: BorderSide(color: Color(0x40FFFFFF), width: 1.2)),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Capital add karo',
-            style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
-        const SizedBox(height: 4),
-        ListenableBuilder(
-          listenable: premium,
-          builder: (c, _) => Text(
-              premium.isPremium
-                  ? 'Premium: seedha add hoga'
-                  : 'Free: add karne se pehle ek chhota ad dekhna hoga',
-              style: const TextStyle(color: Color(0xFF9AA0AE), fontSize: 13)),
-        ),
-        const SizedBox(height: 18),
-        Row(children: [
-          for (final a in const [1000, 5000, 10000]) ...[
-            Expanded(child: _amtBox(context, sc, a)),
-            if (a != 10000) const SizedBox(width: 10),
-          ]
-        ]),
-      ]),
-    ),
-  );
+  Navigator.push(
+      context, MaterialPageRoute(builder: (_) => const AddMoneyPage()));
 }
 
-Widget _amtBox(BuildContext context, BuildContext sheet, int a) => GestureDetector(
+const double usdInr = 92;
+
+String _fmt(double v) {
+  final neg = v < 0;
+  final s = v.abs().toStringAsFixed(2);
+  final parts = s.split('.');
+  final d = parts[0];
+  final b = StringBuffer();
+  for (var i = 0; i < d.length; i++) {
+    if (i > 0 && (d.length - i) % 3 == 0) b.write(',');
+    b.write(d[i]);
+  }
+  return '${neg ? '-' : ''}$b.${parts[1]}';
+}
+
+class AddMoneyPage extends StatelessWidget {
+  const AddMoneyPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Add Money')),
+        body: ListView(padding: const EdgeInsets.all(16), children: [
+          ListenableBuilder(
+            listenable: Listenable.merge([store, bonus]),
+            builder: (c, _) {
+              final t = store.total;
+              return KeepColors(
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF2B3042), Color(0xFF0F121B)]),
+                    border: Border.all(
+                        color: const Color(0x66FFD866), width: 1.3),
+                    boxShadow: const [
+                      BoxShadow(
+                          color: Color(0x99000000),
+                          blurRadius: 16,
+                          offset: Offset(0, 8))
+                    ],
+                  ),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Total Value',
+                            style: TextStyle(
+                                color: Color(0xFF9AA0AE), fontSize: 14)),
+                        const SizedBox(height: 8),
+                        Text('\$${_fmt(t)}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 34,
+                                fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 4),
+                        Text('\u20B9${_fmt(t * usdInr)}',
+                            style: const TextStyle(
+                                color: Color(0xFFFFD866),
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        const Text('\$1 = \u20B992',
+                            style: TextStyle(
+                                color: Color(0xFF9AA0AE), fontSize: 12)),
+                      ]),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 22),
+          const Text('Capital add karo',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          ListenableBuilder(
+            listenable: premium,
+            builder: (c, _) => Text(
+                premium.isPremium
+                    ? 'Premium: seedha add hoga'
+                    : 'Free: add karne se pehle ek chhota ad dekhna hoga',
+                style: const TextStyle(color: Color(0xFF9AA0AE), fontSize: 13)),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            for (final a in const [1000, 5000, 10000]) ...[
+              Expanded(child: _amtBox(context, a)),
+              if (a != 10000) const SizedBox(width: 10),
+            ]
+          ]),
+        ]),
+      );
+}
+
+Widget _amtBox(BuildContext context, int a) => GestureDetector(
       onTap: () async {
-        Navigator.pop(sheet);
         if (!premium.isPremium) {
           final ok = await showDialog<bool>(
                   context: context,
