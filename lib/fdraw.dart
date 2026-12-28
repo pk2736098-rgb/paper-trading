@@ -546,3 +546,47 @@ double posChipY(Geo g, Pos ps, bool isTp, double mh) {
   final y = isTp ? ye - dir * 46 : ye + dir * 46;
   return min(max(y, 16.0), max(20.0, mh - 16));
 }
+
+String posQty(Pos ps) {
+  final q = ps.qty.abs();
+  return q >= 1 ? q.toStringAsFixed(2) : q.toStringAsFixed(4);
+}
+
+String posUsd(double v) =>
+    '${v < 0 ? '\u2212' : '+'}${v.abs().toStringAsFixed(2)} USD';
+
+String posTpslText(Pos ps, double v) =>
+    '${posQty(ps)}  |  ${posUsd((v - ps.entry) * ps.qty)}';
+
+double posBoxW(String? left, String right) {
+  final rp = TextPainter(
+      text: TextSpan(
+          text: right,
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+      textDirection: TextDirection.ltr)
+    ..layout();
+  var lw = 24.0;
+  if (left != null) {
+    final lp = TextPainter(
+        text: TextSpan(
+            text: left,
+            style:
+                const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+        textDirection: TextDirection.ltr)
+      ..layout();
+    lw = max(26.0, lp.width + 14);
+  }
+  return lw + rp.width + 20;
+}
+
+// TP/SL box ka rectangle (ungli se kheenchne ke liye)
+Rect posBoxRect(double w, double y, String? left, String right) {
+  final total = posBoxW(left, right);
+  return Rect.fromLTRB(w - 32 - total, y - 12, w - 32, y + 12);
+}
+
+// Entry box ke bagal ka X button
+Rect entryXRect(Pos ps, double w, double last, double ye) {
+  final b = posBoxRect(w, ye, posQty(ps), posUsd((last - ps.entry) * ps.qty));
+  return Rect.fromLTWH(b.left - 32, ye - 12, 26, 24);
+}

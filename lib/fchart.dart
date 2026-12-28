@@ -687,7 +687,9 @@ class _FullChartState extends State<FullChartPage> {
         final v = isTp ? ps0.tp : ps0.sl;
         final y = v != null ? gp.yOf(v) : posChipY(gp, ps0, isTp, gp.mainH);
         final dd = (d.localFocalPoint.dy - y).abs();
-        if (dd < bestD && d.localFocalPoint.dx > gp.w * 0.5) {
+        final br = posBoxRect(gp.w, y, null, v != null ? posTpslText(ps0, v) : (isTp ? 'TP' : 'SL'))
+            .inflate(10);
+        if (dd < bestD && br.contains(d.localFocalPoint)) {
           bestD = dd;
           _pd = isTp ? 'tp' : 'sl';
         }
@@ -790,6 +792,13 @@ class _FullChartState extends State<FullChartPage> {
     final psT = store.pos[sym];
     if (psT != null && tool == 'cursor' && _size.width > 120) {
       final gt = _geo();
+      final lastPx = store.price[sym] ?? (candles.isNotEmpty ? candles.last.c : psT.entry);
+      if (entryXRect(psT, gt.w, lastPx, gt.yOf(psT.entry))
+          .inflate(8)
+          .contains(d.localPosition)) {
+        _snack(store.closePosition(sym));
+        return;
+      }
       for (final isTp in [true, false]) {
         final v = isTp ? psT.tp : psT.sl;
         if (v == null) continue;
@@ -900,10 +909,7 @@ class _FullChartState extends State<FullChartPage> {
                 backgroundColor: c,
                 minimumSize: const Size(64, 34),
                 padding: const EdgeInsets.symmetric(horizontal: 12)),
-            onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => PerpTradePage(sym, startLong: long))),
+            onPressed: () => showTradeSheet(context, sym, long),
             child: Text(label)),
       );
 
@@ -1005,30 +1011,6 @@ class _FullChartState extends State<FullChartPage> {
         }),
       );
 
-  Widget _posChip(Pos p) {
-    final g = store.pnl(sym);
-    return Container(
-      padding: const EdgeInsets.only(left: 10, right: 4),
-      decoration: BoxDecoration(
-          color: const Color(0xE6151A24),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0x33FFFFFF))),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('${p.qty > 0 ? 'LONG' : 'SHORT'} ${p.lev}x',
-            style: TextStyle(
-                color: p.qty > 0 ? green : red,
-                fontWeight: FontWeight.bold,
-                fontSize: 12)),
-        const SizedBox(width: 8),
-        Text(money(g),
-            style: TextStyle(
-                color: tone(g), fontWeight: FontWeight.bold, fontSize: 12)),
-        TextButton(
-            onPressed: () => _snack(store.closePosition(sym)),
-            child: const Text('Close', style: TextStyle(fontSize: 12))),
-      ]),
-    );
-  }
 
   void _indicatorSheet() {
     showModalBottomSheet<void>(
@@ -1211,8 +1193,6 @@ class _FullChartState extends State<FullChartPage> {
                                   max(120.0, _size.height - Geo.timeH - 10)),
                           child: _tools()),
                     ),
-                    if (pos != null)
-                      Positioned(left: 70, top: 36, child: _posChip(pos)),
                     if (_hint != null)
                       Positioned(
                         bottom: 34,

@@ -13,7 +13,9 @@ import 'limit_ui.dart';
 class PerpTradePage extends StatefulWidget {
   final String symbol;
   final bool startLong;
-  const PerpTradePage(this.symbol, {super.key, this.startLong = true});
+  final bool sheet;
+  const PerpTradePage(this.symbol,
+      {super.key, this.startLong = true, this.sheet = false});
   @override
   State<PerpTradePage> createState() => _PerpState();
 }
@@ -214,13 +216,21 @@ class _PerpState extends State<PerpTradePage> {
     final tp = tpsl ? double.tryParse(tpCtl.text.trim()) : null;
     if (isLimit) {
       final lp = double.tryParse(limCtl.text.trim()) ?? 0.0;
+      final nb = store.orders.length;
       _snack(store.placeLimit(sym, long, q, lev, lp, sl, tp));
       setState(() => tabIx = 1);
+      if (widget.sheet && store.orders.length != nb && mounted) {
+        Navigator.pop(context);
+      }
       return;
     }
+    final before = store.pos[sym]?.qty ?? 0.0;
     final msg = store.open(sym, long, q, lev, sl, tp);
     _snack(msg);
     setState(() => tabIx = 0);
+    if (widget.sheet && (store.pos[sym]?.qty ?? 0.0) != before && mounted) {
+      Navigator.pop(context);
+    }
   }
 
   // ---------- top ----------
@@ -547,10 +557,24 @@ class _PerpState extends State<PerpTradePage> {
     );
   }
 
-  BoxDecoration _box() => BoxDecoration(
-      color: pPanel,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: pLine));
+  BoxDecoration _box() => widget.sheet
+      ? BoxDecoration(
+          gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF1A1D25), Color(0xFF111318)]),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF2A2F3B)),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 4)),
+            BoxShadow(
+                color: Color(0x0FFFFFFF), blurRadius: 0, offset: Offset(0, -1)),
+          ])
+      : BoxDecoration(
+          color: pPanel,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: pLine));
 
   Widget _qtyBox() => Container(
         decoration: _box(),
@@ -708,21 +732,42 @@ class _PerpState extends State<PerpTradePage> {
         ),
       ]),
       const SizedBox(height: 8),
-      SizedBox(
+      Container(
         width: double.infinity,
-        height: 50,
+        height: 52,
+        decoration: widget.sheet
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: long
+                        ? const [Color(0xFF3DDC84), Color(0xFF16A34A)]
+                        : const [Color(0xFFFF6B6B), Color(0xFFDC2626)]),
+                boxShadow: [
+                  BoxShadow(
+                      color: (long ? green : red).withAlpha(110),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6)),
+                  const BoxShadow(
+                      color: Color(0x66FFFFFF),
+                      blurRadius: 0,
+                      offset: Offset(0, -1)),
+                ])
+            : null,
         child: FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: long ? green : red,
+              backgroundColor: widget.sheet ? Colors.transparent : (long ? green : red),
+              shadowColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6))),
+                  borderRadius: BorderRadius.circular(widget.sheet ? 14 : 6))),
           onPressed: _submit,
           child: Text(long ? 'Long' : 'Short',
               style:
                   const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         ),
       ),
-      GestureDetector(
+      if (!widget.sheet) GestureDetector(
         onTap: () => setState(() => info = !info),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10),
@@ -734,7 +779,7 @@ class _PerpState extends State<PerpTradePage> {
           ]),
         ),
       ),
-      if (info) ...[
+      if (info && !widget.sheet) ...[
         pInfoRow(isLimit ? 'Entry (limit)' : 'Entry (market)',
             p > 0 ? fmtPrice(sym, p) : '--'),
         pInfoRow('Notional', money(notional)),
@@ -838,8 +883,52 @@ class _PerpState extends State<PerpTradePage> {
     );
   }
 
+  Widget _sheetBody() {
+    final mq = MediaQuery.of(context);
+    return Container(
+      constraints: BoxConstraints(maxHeight: mq.size.height * 0.92),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1B1E26), Color(0xFF0B0C10)]),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: const Border(
+            top: BorderSide(color: Color(0x40FFFFFF), width: 1.2)),
+        boxShadow: const [
+          BoxShadow(color: Color(0xCC000000), blurRadius: 30, offset: Offset(0, -8)),
+        ],
+      ),
+      child: ListenableBuilder(
+        listenable: Listenable.merge([store, market, wstore]),
+        builder: (context, _) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(0, 0, 0, 14 + mq.padding.bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10, bottom: 14),
+              decoration: BoxDecoration(
+                  color: const Color(0xFF4A4F5C),
+                  borderRadius: BorderRadius.circular(3)),
+            ),
+            _levCard(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: _panelCol(),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => widget.sheet
+      ? Material(color: Colors.transparent, child: _sheetBody())
+      : _pageBuild(context);
+
+  Widget _pageBuild(BuildContext context) => Scaffold(
         backgroundColor: pBg,
         body: SafeArea(
           child: ListenableBuilder(
@@ -882,3 +971,15 @@ class _PerpState extends State<PerpTradePage> {
         ),
       );
 }
+
+Future<void> showTradeSheet(BuildContext context, String sym, bool long) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (c) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(c).viewInsets.bottom),
+        child: PerpTradePage(sym, startLong: long, sheet: true),
+      ),
+    );

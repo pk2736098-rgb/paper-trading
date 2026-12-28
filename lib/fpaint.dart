@@ -358,16 +358,14 @@ class FChartPainter extends CustomPainter {
     if (ps != null) {
       final isLong = ps.qty > 0;
       final dir = isLong ? 1.0 : -1.0;
-      final q = ps.qty.abs();
-      final qs = q >= 1 ? q.toStringAsFixed(2) : q.toStringAsFixed(4);
+      final qs = posQty(ps);
       final ye = g.yOf(ps.entry);
       final cxl = w - 14;
       const cBlue = Color(0xFF2962FF);
       const cGreen = Color(0xFF26A69A);
       const cOr = Color(0xFFFF9800);
       const cBg = Color(0xFF131722);
-      String usd(double v) =>
-          '${v < 0 ? '\u2212' : '+'}${v.abs().toStringAsFixed(2)} USD';
+      String usd(double v) => posUsd(v);
       final profit = (last - ps.entry) * ps.qty;
       final tpv = ps.tp, slv = ps.sl;
       final yt = tpv != null ? g.yOf(tpv) : null;
@@ -429,7 +427,7 @@ class FChartPainter extends CustomPainter {
         tp.paint(canvas, Offset(w + 8, y - tp.height / 2));
       }
 
-      void box(double y, Color c, String? left, String right, Color tc,
+      double box(double y, Color c, String? left, String right, Color tc,
           bool arrow) {
         final rp = TextPainter(
             text: TextSpan(
@@ -452,7 +450,7 @@ class FChartPainter extends CustomPainter {
         }
         final lw = lp != null ? max(26.0, lp.width + 14) : 24.0;
         final rx = w - 32;
-        final total = lw + rp.width + 20;
+        final total = posBoxW(left, right);
         final x0 = rx - total;
         final path = Path();
         if (arrow) {
@@ -491,6 +489,7 @@ class FChartPainter extends CustomPainter {
           }
         }
         rp.paint(canvas, Offset(x0 + lw + 9, y - rp.height / 2));
+        return x0;
       }
 
       void minus(double y, Color c) {
@@ -517,8 +516,7 @@ class FChartPainter extends CustomPainter {
             Paint()
               ..color = cGreen
               ..strokeWidth = 1.4);
-        box(yt, cGreen, null, '$qs  |  ${usd((tpv! - ps.entry) * ps.qty)}',
-            cGreen, true);
+        box(yt, cGreen, null, posTpslText(ps, tpv!), cGreen, true);
         dot(yt, cGreen, true);
         minus(yt, cGreen);
         _tags.add(() => outTag(priceText(tpv!), yt, cGreen));
@@ -532,8 +530,7 @@ class FChartPainter extends CustomPainter {
             Paint()
               ..color = cOr
               ..strokeWidth = 1.4);
-        box(ysl, cOr, null, '$qs  |  ${usd((slv! - ps.entry) * ps.qty)}', cOr,
-            true);
+        box(ysl, cOr, null, posTpslText(ps, slv!), cOr, true);
         dot(ysl, cOr, false);
         minus(ysl, cOr);
         _tags.add(() => outTag(priceText(slv!), ysl, cOr));
@@ -542,7 +539,22 @@ class FChartPainter extends CustomPainter {
             const Color(0xFF9AA0AE), true);
       }
       // Entry
-      box(ye, cBlue, qs, usd(profit), profit >= 0 ? cGreen : red, false);
+      final ex0 = box(ye, cBlue, qs, usd(profit), profit >= 0 ? cGreen : red, false);
+      final xr = RRect.fromRectAndRadius(
+          Rect.fromLTWH(ex0 - 32, ye - 12, 26, 24), const Radius.circular(6));
+      canvas.drawRRect(xr, Paint()..color = cBg);
+      canvas.drawRRect(
+          xr,
+          Paint()
+            ..color = const Color(0xFF5A6072)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4);
+      final xp = Paint()
+        ..color = Colors.white
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(ex0 - 25, ye - 5), Offset(ex0 - 13, ye + 5), xp);
+      canvas.drawLine(Offset(ex0 - 13, ye - 5), Offset(ex0 - 25, ye + 5), xp);
       dot(ye, cBlue, true);
       _tags.add(() => _pill(canvas, priceText(ps.entry), Offset(w + 2, ye), cBlue));
 
