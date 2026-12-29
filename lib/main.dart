@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'common.dart';
 import 'premium_ui.dart';
 import 'cloud.dart';
+import 'login_gate.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'market_page.dart';
@@ -66,13 +67,14 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: auth,
+        listenable: Listenable.merge([auth, cloud]),
         builder: (context, _) {
-          if (!auth.loaded) {
+          if (!auth.loaded || !cloud.loaded) {
             return const Scaffold(
                 backgroundColor: bg,
                 body: Center(child: CircularProgressIndicator()));
           }
+          if (!auth.loggedIn || !cloud.on) return const LoginGate();
           return Stack(fit: StackFit.expand, children: [
             const Home(),
             if (auth.locked) const Positioned.fill(child: PinLockScreen()),
