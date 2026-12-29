@@ -25,7 +25,7 @@ class CPost {
 }
 
 class Cloud extends ChangeNotifier {
-  String token = '', refresh = '', uid = '', name = '';
+  String token = '', refresh = '', uid = '', name = '', email = '';
   String refCode = '';
   int refCount = 0;
   int _exp = 0;
@@ -65,6 +65,7 @@ class Cloud extends ChangeNotifier {
     refresh = '';
     uid = '';
     name = '';
+    email = '';
     refCode = '';
     refCount = 0;
     _exp = 0;
@@ -144,6 +145,46 @@ class Cloud extends ChangeNotifier {
   }
 
   // ---------- login ----------
+
+  Uri get googleUri => Uri.parse(
+      '$sbUrl/auth/v1/authorize?provider=google&prompt=select_account&redirect_to=${Uri.encodeComponent('ptpm://login-callback')}');
+
+  Future<String?> sessionFromUri(Uri u) async {
+    final raw = u.fragment.isNotEmpty ? u.fragment : u.query;
+    Map<String, String> q;
+    try {
+      q = Uri.splitQueryString(raw);
+    } catch (_) {
+      return 'Login link galat hai';
+    }
+    if (q['error_description'] != null) return q['error_description'];
+    final t = q['access_token'];
+    if (t == null || t.isEmpty) return 'Google login poora nahi hua';
+    token = t;
+    refresh = q['refresh_token'] ?? '';
+    _exp = int.tryParse(q['expires_at'] ?? '') ?? (_now + 3000);
+    final r = await _raw('GET', '/auth/v1/user');
+    if (r == null || r.statusCode != 200) {
+      token = '';
+      return _err(r);
+    }
+    try {
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      uid = (j['id'] ?? '') as String;
+      email = (j['email'] ?? '') as String;
+    } catch (_) {
+      token = '';
+      return 'Google login nahi ho paya';
+    }
+    if (uid.isEmpty) {
+      token = '';
+      return 'Google login nahi ho paya';
+    }
+    _save();
+    await loadMe();
+    notifyListeners();
+    return null;
+  }
 
   Future<String?> signUp(String email, String pw, String nm) async {
     final r = await _raw('POST', '/auth/v1/signup',
