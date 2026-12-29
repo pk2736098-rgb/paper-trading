@@ -156,10 +156,35 @@ class _LoginGateState extends State<LoginGate>
                     ..setEntry(3, 2, 0.0012)
                     ..rotateX(-0.1)
                     ..rotateY((v - 0.5) * 0.9),
-                  child: const SizedBox(
-                      width: 180,
-                      height: 150,
-                      child: CustomPaint(painter: _LogoPainter())),
+                  child: Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(34),
+                      boxShadow: const [
+                        BoxShadow(
+                            color: Color(0x773B82FF),
+                            blurRadius: 34,
+                            offset: Offset(0, 8)),
+                        BoxShadow(
+                            color: Color(0xAA000000),
+                            blurRadius: 18,
+                            offset: Offset(0, 14)),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(34),
+                      child: Image.asset('app_icon.png',
+                          width: 150,
+                          height: 150,
+                          cacheWidth: 400,
+                          fit: BoxFit.cover,
+                          errorBuilder: (c, e, st) => const SizedBox(
+                              width: 150,
+                              height: 150,
+                              child: CustomPaint(painter: _LogoPainter()))),
+                    ),
+                  ),
                 ),
               ),
             ]),
