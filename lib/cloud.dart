@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Supabase server. Ye publishable key public hoti hai, secret nahi.
-const sbUrl = 'https://xatjaqwmfagdmpumbgso.supabase.co';
-const sbKey = 'sb_publishable_P_1AwDWw1ZpmW9PUZbXICw_5OPGHo0S';
+const sbUrl = 'https://nnmelxostfhzizrsqsom.supabase.co';
+const sbKey = 'sb_publishable_TrSunoBRBMwAN2gFLkNYRw_AhkoMOHF';
 
 class TopP {
   final String id, name;
