@@ -24,6 +24,16 @@ jobs:
           restore-keys: gradle-
       - run: flutter create . --platforms=android --project-name paper_trading
       - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+      - name: Google login deep link
+        run: |
+          python3 - <<'EOF'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          f = '<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="ptpm" android:host="login-callback"/></intent-filter>'
+          assert '</activity>' in s
+          s = s.replace('</activity>', f + '</activity>', 1)
+          open(p, 'w').write(s)
+          EOF
       - name: App name and icon
         continue-on-error: true
         run: |
