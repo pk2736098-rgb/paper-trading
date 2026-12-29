@@ -3,6 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
+import 'cloud.dart';
 
 const _alpha = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
@@ -31,6 +32,8 @@ class Bonus extends ChangeNotifier {
   double total = 0;
   final List<String> used = [];
   bool loaded = false;
+  int claimedRefs = 0;
+  String claimUid = '';
 
   Future<void> load() async {
     loaded = true;
@@ -40,6 +43,8 @@ class Bonus extends ChangeNotifier {
       try {
         final d = jsonDecode(raw) as Map<String, dynamic>;
         total = (d['t'] as num).toDouble();
+        claimedRefs = ((d['c'] ?? 0) as num).toInt();
+        claimUid = (d['cu'] ?? '') as String;
         used
           ..clear()
           ..addAll(List<String>.from(d['u'] as List));
@@ -50,7 +55,8 @@ class Bonus extends ChangeNotifier {
 
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
-    await p.setString('bonus_v1', jsonEncode({'t': total, 'u': used}));
+    await p.setString('bonus_v1', jsonEncode(
+        {'t': total, 'u': used, 'c': claimedRefs, 'cu': claimUid}));
   }
 
   void grant(double amt) {
@@ -73,6 +79,33 @@ class Bonus extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> redeemOnline(String code) async {
+    if (!cloud.on) return 'Pehle online login karo';
+    final r = await cloud.redeemReferral(code);
+    if (r != 'ok') return r;
+    used.add(code.trim().toUpperCase());
+    grant(1000);
+    return null;
+  }
+
+  // Doston ne mera code use kiya to har dost ke $1000
+  Future<void> syncRefs() async {
+    if (!cloud.on) return;
+    await cloud.loadMe();
+    if (claimUid != cloud.uid) {
+      claimUid = cloud.uid;
+      claimedRefs = 0;
+    }
+    final n = cloud.refCount;
+    if (n > claimedRefs) {
+      final add = (n - claimedRefs) * 1000.0;
+      claimedRefs = n;
+      grant(add);
+    } else {
+      _save();
+    }
+  }
+
   void clear() {
     total = 0;
     used.clear();
@@ -82,3 +115,6 @@ class Bonus extends ChangeNotifier {
 }
 
 final bonus = Bonus();
+
+// P&L %, jisme add kiya hua / bonus ka paisa nahi gina jata
+double pnlPct() => (store.total - start - bonus.total) / start * 100;

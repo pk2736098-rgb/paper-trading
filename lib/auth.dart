@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'cloud.dart';
 
 String _hash(String salt, String text) {
   var h = '$salt|$text';
@@ -88,6 +89,44 @@ class AuthStore extends ChangeNotifier {
     return null;
   }
 
+  void _adopt(String e, String pw, String nm) {
+    if (email != e) {
+      _pin = '';
+      photo = '';
+    }
+    _salt = _newSalt();
+    email = e;
+    name = nm;
+    _pw = _hash(_salt, 'pw:$pw');
+    loggedIn = true;
+    unlocked = true;
+    _save();
+    notifyListeners();
+  }
+
+  Future<String?> signUpOnline(String e, String pw, String nm) async {
+    e = e.trim().toLowerCase();
+    if (!_gmail.hasMatch(e)) return 'Sahi Gmail likho (example@gmail.com)';
+    if (pw.length < 6) return 'Password kam se kam 6 akshar ka rakho';
+    final err = await cloud.signUp(e, pw, nm.trim());
+    if (err != null) return err;
+    final n = cloud.name.isNotEmpty
+        ? cloud.name
+        : (nm.trim().isEmpty ? e.split('@').first : nm.trim());
+    _adopt(e, pw, n);
+    return null;
+  }
+
+  Future<String?> loginOnline(String e, String pw) async {
+    e = e.trim().toLowerCase();
+    if (!_gmail.hasMatch(e)) return 'Sahi Gmail likho (example@gmail.com)';
+    final err = await cloud.login(e, pw);
+    if (err != null) return err;
+    final n = cloud.name.isNotEmpty ? cloud.name : e.split('@').first;
+    _adopt(e, pw, n);
+    return null;
+  }
+
   String? login(String e, String pw) {
     if (!hasAccount) return 'Pehle Sign up karo';
     if (e.trim().toLowerCase() != email || _hash(_salt, 'pw:$pw') != _pw) {
@@ -101,6 +140,7 @@ class AuthStore extends ChangeNotifier {
   }
 
   void logout() {
+    cloud.logout();
     loggedIn = false;
     _save();
     notifyListeners();
@@ -140,6 +180,7 @@ class AuthStore extends ChangeNotifier {
   void setName(String n) {
     if (n.trim().isEmpty) return;
     name = n.trim();
+    cloud.setName(name);
     _save();
     notifyListeners();
   }
@@ -156,7 +197,9 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> removeAccount() async {
+  Future<String?> removeAccount() async {
+    final err = await cloud.deleteAccount();
+    if (err != null) return err;
     email = '';
     name = '';
     photo = '';
@@ -168,6 +211,7 @@ class AuthStore extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     await p.remove('auth_v1');
     notifyListeners();
+    return null;
   }
 }
 

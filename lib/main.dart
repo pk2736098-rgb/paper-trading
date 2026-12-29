@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'common.dart';
 import 'premium_ui.dart';
+import 'cloud.dart';
 import 'watch.dart';
 import 'glass.dart';
 import 'market_page.dart';
@@ -41,12 +42,19 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     auth.load();
     tradeLog.load();
-    bonus.load();
+    bonus.load().then((_) async {
+      await cloud.load();
+      await bonus.syncRefs();
+    });
+    store.addListener(_pushScore);
     premium.load();
   }
 
+  void _pushScore() => cloud.pushScore(store.total, pnlPct());
+
   @override
   void dispose() {
+    store.removeListener(_pushScore);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

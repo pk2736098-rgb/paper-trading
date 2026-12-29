@@ -1,0 +1,315 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+// Supabase server. Ye publishable key public hoti hai, secret nahi.
+const sbUrl = 'https://xatjaqwmfagdmpumbgso.supabase.co';
+const sbKey = 'sb_publishable_P_1AwDWw1ZpmW9PUZbXICw_5OPGHo0S';
+
+class TopP {
+  final String id, name;
+  final double equity, pnl;
+  const TopP(this.id, this.name, this.equity, this.pnl);
+}
+
+class CPost {
+  final int id;
+  final String uid, who, body, tag;
+  final DateTime at;
+  int likes;
+  bool liked;
+  CPost(this.id, this.uid, this.who, this.body, this.tag, this.at, this.likes,
+      this.liked);
+}
+
+class Cloud extends ChangeNotifier {
+  String token = '', refresh = '', uid = '', name = '';
+  String refCode = '';
+  int refCount = 0;
+  int _exp = 0;
+  int _lastPush = 0;
+  double _lastPct = -999999;
+  bool loaded = false;
+
+  bool get on => token.isNotEmpty && uid.isNotEmpty;
+
+  int get _now => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('cloud_v1');
+    if (raw != null) {
+      try {
+        final d = jsonDecode(raw) as Map<String, dynamic>;
+        token = (d['t'] ?? '') as String;
+        refresh = (d['r'] ?? '') as String;
+        uid = (d['u'] ?? '') as String;
+        _exp = ((d['e'] ?? 0) as num).toInt();
+      } catch (_) {}
+    }
+    loaded = true;
+    notifyListeners();
+    if (on) await loadMe();
+  }
+
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('cloud_v1',
+        jsonEncode({'t': token, 'r': refresh, 'u': uid, 'e': _exp}));
+  }
+
+  void _clear() {
+    token = '';
+    refresh = '';
+    uid = '';
+    name = '';
+    refCode = '';
+    refCount = 0;
+    _exp = 0;
+    _save();
+    notifyListeners();
+  }
+
+  String _err(http.Response? r) {
+    if (r == null) return 'Internet nahi hai, dobara try karo';
+    String m = '';
+    try {
+      final j = jsonDecode(r.body);
+      if (j is Map) {
+        m = ((j['msg'] ?? j['error_description'] ?? j['message'] ?? '')
+                as Object)
+            .toString();
+      }
+    } catch (_) {}
+    final l = m.toLowerCase();
+    if (r.statusCode == 429 || l.contains('rate limit')) {
+      return 'Bahut zyada try ho gaye, thodi der baad karo';
+    }
+    if (l.contains('already')) return 'Ye Gmail pehle se registered hai. Login karo';
+    if (l.contains('invalid login')) return 'Gmail ya password galat hai';
+    if (l.contains('password')) return 'Password kam se kam 6 akshar ka rakho';
+    if (l.contains('confirm')) return 'Gmail confirm karna baaki hai';
+    return m.isEmpty ? 'Kuch gadbad hui (${r.statusCode})' : m;
+  }
+
+  Future<http.Response?> _raw(String method, String path,
+      {Object? body, Map<String, String>? extra, bool auth = true}) async {
+    try {
+      final req = http.Request(method, Uri.parse('$sbUrl$path'));
+      req.headers['apikey'] = sbKey;
+      req.headers['Content-Type'] = 'application/json';
+      if (auth && token.isNotEmpty) {
+        req.headers['Authorization'] = 'Bearer $token';
+      }
+      if (extra != null) req.headers.addAll(extra);
+      if (body != null) req.body = jsonEncode(body);
+      final s = await req.send().timeout(const Duration(seconds: 15));
+      return await http.Response.fromStream(s);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _session(http.Response r) {
+    try {
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final t = j['access_token'];
+      if (t == null) return false;
+      token = t as String;
+      refresh = (j['refresh_token'] ?? '') as String;
+      final u = j['user'];
+      if (u is Map && u['id'] != null) uid = u['id'] as String;
+      _exp = ((j['expires_at'] ?? (_now + 3000)) as num).toInt();
+      _save();
+      return uid.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _ok() async {
+    if (token.isEmpty) return false;
+    if (_now < _exp - 60) return true;
+    if (refresh.isEmpty) {
+      _clear();
+      return false;
+    }
+    final r = await _raw('POST', '/auth/v1/token?grant_type=refresh_token',
+        body: {'refresh_token': refresh}, auth: false);
+    if (r != null && r.statusCode == 200 && _session(r)) return true;
+    if (r != null && (r.statusCode == 400 || r.statusCode == 401)) _clear();
+    return false;
+  }
+
+  // ---------- login ----------
+
+  Future<String?> signUp(String email, String pw, String nm) async {
+    final r = await _raw('POST', '/auth/v1/signup',
+        body: {
+          'email': email,
+          'password': pw,
+          'data': {'name': nm}
+        },
+        auth: false);
+    if (r == null || r.statusCode >= 300) return _err(r);
+    if (!_session(r)) return 'Gmail confirm karna baaki hai, server setting check karo';
+    await loadMe();
+    return null;
+  }
+
+  Future<String?> login(String email, String pw) async {
+    final r = await _raw('POST', '/auth/v1/token?grant_type=password',
+        body: {'email': email, 'password': pw}, auth: false);
+    if (r == null || r.statusCode >= 300) return _err(r);
+    if (!_session(r)) return 'Login nahi ho paya';
+    await loadMe();
+    return null;
+  }
+
+  void logout() => _clear();
+
+  Future<String?> deleteAccount() async {
+    if (!on) return null;
+    if (!await _ok()) return 'Pehle dobara login karo';
+    final r = await _raw('POST', '/rest/v1/rpc/delete_my_account', body: {});
+    if (r == null || r.statusCode >= 300) return _err(r);
+    _clear();
+    return null;
+  }
+
+  // ---------- profile ----------
+
+  Future<void> loadMe() async {
+    if (!await _ok()) return;
+    final r = await _raw('GET',
+        '/rest/v1/profiles?id=eq.$uid&select=name,ref_code,ref_count');
+    if (r == null || r.statusCode != 200) return;
+    try {
+      final l = jsonDecode(r.body) as List;
+      if (l.isEmpty) return;
+      final m = l.first as Map<String, dynamic>;
+      name = (m['name'] ?? '') as String;
+      refCode = (m['ref_code'] ?? '') as String;
+      refCount = ((m['ref_count'] ?? 0) as num).toInt();
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> setName(String n) async {
+    if (!await _ok()) return;
+    final t = n.trim();
+    if (t.isEmpty) return;
+    await _raw('PATCH', '/rest/v1/profiles?id=eq.$uid',
+        body: {'name': t.length > 20 ? t.substring(0, 20) : t},
+        extra: {'Prefer': 'return=minimal'});
+  }
+
+  // ---------- rank ----------
+
+  Future<void> pushScore(double equity, double pct, {bool force = false}) async {
+    if (!on) return;
+    final n = _now;
+    if (!force && (n - _lastPush < 30 || (pct - _lastPct).abs() < 0.0001)) {
+      return;
+    }
+    if (!await _ok()) return;
+    _lastPush = n;
+    _lastPct = pct;
+    await _raw('POST', '/rest/v1/rpc/submit_score', body: {
+      'p_equity': equity.clamp(0.0, 100000000.0).toDouble(),
+      'p_pnl_pct': pct.clamp(-100.0, 100000.0).toDouble(),
+    });
+  }
+
+  Future<List<TopP>?> fetchTop() async {
+    if (!await _ok()) return null;
+    final r = await _raw('GET',
+        '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&order=pnl_pct.desc&limit=100');
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      return [
+        for (final e in (jsonDecode(r.body) as List))
+          TopP(
+              (e['id'] ?? '') as String,
+              (e['name'] ?? 'Trader') as String,
+              ((e['equity'] ?? 0) as num).toDouble(),
+              ((e['pnl_pct'] ?? 0) as num).toDouble())
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------- refer ----------
+
+  Future<String> redeemReferral(String code) async {
+    if (!await _ok()) return 'Pehle login karo';
+    final r = await _raw('POST', '/rest/v1/rpc/redeem_referral',
+        body: {'p_code': code.trim()});
+    if (r == null || r.statusCode >= 300) return _err(r);
+    try {
+      return jsonDecode(r.body).toString();
+    } catch (_) {
+      return 'Kuch gadbad hui';
+    }
+  }
+
+  // ---------- community ----------
+
+  Future<List<CPost>?> fetchPosts() async {
+    if (!await _ok()) return null;
+    final r = await _raw('GET',
+        '/rest/v1/posts?select=id,user_id,body,tag,created_at,profiles(name),post_likes(user_id)&order=created_at.desc&limit=60');
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      final out = <CPost>[];
+      for (final e in (jsonDecode(r.body) as List)) {
+        final likes = (e['post_likes'] as List?) ?? const [];
+        final pr = e['profiles'];
+        out.add(CPost(
+            (e['id'] as num).toInt(),
+            (e['user_id'] ?? '') as String,
+            pr is Map ? ((pr['name'] ?? 'Trader') as String) : 'Trader',
+            (e['body'] ?? '') as String,
+            (e['tag'] ?? '') as String,
+            DateTime.parse(e['created_at'] as String).toLocal(),
+            likes.length,
+            likes.any((l) => l is Map && l['user_id'] == uid)));
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> sendPost(String body, String tag) async {
+    if (!await _ok()) return 'Pehle login karo';
+    final r = await _raw('POST', '/rest/v1/posts',
+        body: {'body': body, 'tag': tag}, extra: {'Prefer': 'return=minimal'});
+    if (r == null) return _err(r);
+    if (r.statusCode >= 300) {
+      if (r.body.contains('Thoda ruko')) return 'Thoda ruko, bahut jaldi post kar rahe ho';
+      return _err(r);
+    }
+    return null;
+  }
+
+  Future<void> deletePost(int id) async {
+    if (!await _ok()) return;
+    await _raw('DELETE', '/rest/v1/posts?id=eq.$id');
+  }
+
+  Future<void> setLike(int id, bool like) async {
+    if (!await _ok()) return;
+    if (like) {
+      await _raw('POST', '/rest/v1/post_likes',
+          body: {'post_id': id}, extra: {'Prefer': 'return=minimal'});
+    } else {
+      await _raw('DELETE', '/rest/v1/post_likes?post_id=eq.$id&user_id=eq.$uid');
+    }
+  }
+}
+
+final cloud = Cloud();

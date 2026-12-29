@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'common.dart';
 import 'auth.dart';
 import 'social.dart';
+import 'cloud.dart';
 
 class PostComposer extends StatefulWidget {
   const PostComposer({super.key});
@@ -38,13 +39,26 @@ class _PostComposerState extends State<PostComposer> {
     setState(() => ctl.text = ctl.text.isEmpty ? t : '${ctl.text}\n$t');
   }
 
-  void _send() {
+  bool _busy = false;
+
+  Future<void> _send() async {
     final t = ctl.text.trim();
-    if (t.isEmpty) return;
+    if (t.isEmpty || _busy) return;
+    if (!cloud.on) {
+      _snack('Post karne ke liye online login zaruri hai');
+      return;
+    }
     final sym = symCtl.text.trim().toUpperCase();
     final tag =
         [if (sym.isNotEmpty) sym, if (trend.isNotEmpty) trend].join(' · ');
-    social.post(auth.loggedIn ? auth.name : 'Guest', t, tag);
+    setState(() => _busy = true);
+    final e = await social.send(t, tag);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (e != null) {
+      _snack(e);
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       ctl.clear();

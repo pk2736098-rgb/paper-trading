@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'common.dart';
 import 'auth.dart';
+import 'cloud.dart';
 import 'theme_mode.dart';
 import 'trade_log.dart';
 import 'watch.dart';
@@ -26,6 +27,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   late bool signup;
   String err = '';
+  bool busy = false;
   final nameCtl = TextEditingController();
   final emailCtl = TextEditingController();
   final pwCtl = TextEditingController();
@@ -53,22 +55,30 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // ---------- sign up / login ----------
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (busy) return;
     FocusScope.of(context).unfocus();
-    String? e;
-    if (signup) {
-      if (pwCtl.text != pw2Ctl.text) {
-        setState(() => err = 'Dono password same nahi hain');
-        return;
-      }
-      e = auth.signUp(emailCtl.text, pwCtl.text, nameCtl.text);
-    } else {
-      e = auth.login(emailCtl.text, pwCtl.text);
+    if (signup && pwCtl.text != pw2Ctl.text) {
+      setState(() => err = 'Dono password same nahi hain');
+      return;
     }
-    setState(() => err = e ?? '');
+    setState(() {
+      busy = true;
+      err = '';
+    });
+    final e = signup
+        ? await auth.signUpOnline(emailCtl.text, pwCtl.text, nameCtl.text)
+        : await auth.loginOnline(emailCtl.text, pwCtl.text);
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      err = e ?? '';
+    });
     if (e == null) {
       pwCtl.clear();
       pw2Ctl.clear();
+      bonus.syncRefs();
+      cloud.pushScore(store.total, pnlPct(), force: true);
     }
   }
 
@@ -141,11 +151,16 @@ class _ProfilePageState extends State<ProfilePage> {
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                  onPressed: _submit,
-                  child: Text(signup ? 'Account banao' : 'Login'))),
+                  onPressed: busy ? null : _submit,
+                  child: busy
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5))
+                      : Text(signup ? 'Account banao' : 'Login'))),
           const SizedBox(height: 10),
           const Text(
-              'Ye account sirf is phone me save hota hai (Google server par nahi). Login zaruri nahi hai.',
+              'Account secure server par save hota hai. Password encrypt rehta hai, kisi ko nahi dikhta. Internet chahiye.',
               style: TextStyle(color: Colors.grey, fontSize: 12)),
         ]),
       );
@@ -305,9 +320,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _deleteAccount() async {
     if (await _confirm('Account delete karo?',
-        'Gmail, password, MPIN aur photo is phone se hat jayenge.')) {
-      await auth.removeAccount();
+        'Aapka account server se hamesha ke liye delete ho jayega (rank aur posts bhi). Wapas nahi aayega.')) {
+      final e = await auth.removeAccount();
       if (!mounted) return;
+      if (e != null) {
+        _snack(e);
+        return;
+      }
       setState(() => signup = true);
     }
   }
@@ -329,7 +348,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 controller: ctl,
                 autofocus: true,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(hintText: 'PTPM-XXXXXXX'),
+                decoration: const InputDecoration(hintText: 'PTPMXXXXXX'),
               ),
               actions: [
                 TextButton(
@@ -341,12 +360,12 @@ class _ProfilePageState extends State<ProfilePage> {
               ],
             ));
     if (code == null || !mounted) return;
-    final e = bonus.redeem(code, refCodeFor(auth.email));
+    final e = await bonus.redeemOnline(code);
     _snack(e ?? '\$1000 mil gaye!');
   }
 
   Widget _refer() {
-    final code = refCodeFor(auth.email);
+    final code = cloud.refCode.isEmpty ? '...' : cloud.refCode;
     final invite =
         'Paper Trading Pro Max app try karo! Mera code: $code. Code daalne par \$1000 virtual cash milega.';
     return Container(
@@ -429,7 +448,7 @@ class _ProfilePageState extends State<ProfilePage> {
         const Padding(
           padding: EdgeInsets.only(top: 10),
           child: Text(
-              'Abhi code sirf is app me check hota hai (server nahi). Dost ka code daalne par use \$1000 milte hain.',
+              'Code server par check hota hai. Dost ka code daalne par use \$1000 milte hain, aur aapko bhi har dost ke \$1000 (max 5).',
               style: TextStyle(color: Color(0xFF9C8F6A), fontSize: 11)),
         ),
       ]),
@@ -664,7 +683,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const [Color(0xFF6D5BFF), Color(0xFF241F6B)],
             () => _open(const CommunityPage())),
         const SizedBox(width: 12),
-        _bigBox('Rank', 'Capital ke hisaab se top traders',
+        _bigBox('Rank', 'P&L % ke hisaab se top traders',
             Icons.emoji_events_rounded,
             const [Color(0xFFE0A52A), Color(0xFF6B4300)],
             () => _open(const RankBoard())),
@@ -672,7 +691,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([auth, store, tradeLog, bonus]),
+        listenable: Listenable.merge([auth, store, tradeLog, bonus, cloud]),
         builder: (context, _) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

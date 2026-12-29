@@ -1,43 +1,67 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'keep_colors.dart';
-import 'auth.dart';
+import 'cloud.dart';
+import 'bonus.dart';
 import 'watch.dart' show box;
 
 const _lime = Color(0xFFA6FC2A);
 
-String _cap(double v) {
-  if (v >= 1e9) return '\$${(v / 1e9).toStringAsFixed(1)}B';
-  if (v >= 1e6) return '\$${(v / 1e6).toStringAsFixed(1)}M';
-  if (v >= 1e3) return '\$${(v / 1e3).toStringAsFixed(1)}K';
-  return '\$${v.toStringAsFixed(2)}';
-}
+String _pct(double v) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(2)}%';
 
 class _R {
   final String n;
-  final double c;
-  final bool me;
-  const _R(this.n, this.c, this.me);
+  final double pct;
+  final bool me, empty;
+  const _R(this.n, this.pct, this.me, [this.empty = false]);
 }
 
-const _demoTop = <_R>[
-  _R('Aarav Sharma', 48250, false),
-  _R('Riya Verma', 41720, false),
-  _R('Kabir Singh', 36480, false),
-  _R('Meera Nair', 31900, false),
-  _R('Dev Patel', 27650, false),
-  _R('Ishaan Gupta', 24300, false),
-  _R('Ananya Rao', 21850, false),
-  _R('Rohan Mehta', 19400, false),
-  _R('Sana Khan', 16720, false),
-  _R('Vikram Joshi', 14150, false),
-  _R('Pooja Iyer', 12300, false),
-  _R('Arjun Das', 10900, false),
-];
-
-class RankBoard extends StatelessWidget {
+class RankBoard extends StatefulWidget {
   const RankBoard({super.key});
+  @override
+  State<RankBoard> createState() => _RankBoardState();
+}
+
+class _RankBoardState extends State<RankBoard> {
+  List<_R>? rows;
+  bool loading = true, failed = false;
+  Timer? t;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(true);
+    t = Timer.periodic(const Duration(seconds: 30), (_) => _load(false));
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load(bool first) async {
+    if (!cloud.on) {
+      if (mounted) setState(() => loading = false);
+      return;
+    }
+    await cloud.pushScore(store.total, pnlPct(), force: true);
+    final r = await cloud.fetchTop();
+    if (!mounted) return;
+    setState(() {
+      loading = false;
+      if (r == null) {
+        failed = true;
+      } else {
+        failed = false;
+        rows = [
+          for (final x in r) _R(x.name, x.pnl, x.id == cloud.uid),
+        ];
+      }
+    });
+  }
 
   Widget _pod(_R r, int rank, double h) {
     final col = rank == 1
@@ -71,9 +95,9 @@ class RankBoard extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: r.me ? const Color(0xFFF5C84C) : Colors.white)),
-        Text(_cap(r.c),
-            style: const TextStyle(
-                color: _lime,
+        Text(r.empty ? '' : _pct(r.pct),
+            style: TextStyle(
+                color: r.pct >= 0 ? _lime : const Color(0xFFFF5A5F),
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.4)),
@@ -124,28 +148,43 @@ class RankBoard extends StatelessWidget {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: r.me ? const Color(0xFFF5C84C) : Colors.white))),
-          Text(_cap(r.c),
-              style: const TextStyle(
-                  color: _lime,
+          Text(_pct(r.pct),
+              style: TextStyle(
+                  color: r.pct >= 0 ? _lime : const Color(0xFFFF5A5F),
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                   letterSpacing: 0.4)),
         ]),
       );
 
+  Widget _msg(String t) => Center(
+      child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(t,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.grey, fontSize: 15))));
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: bg,
         appBar: AppBar(title: const Text('Rank')),
         body: ListenableBuilder(
-          listenable: store,
+          listenable: cloud,
           builder: (context, _) {
-            final rows = [
-              ..._demoTop,
-              _R(auth.loggedIn ? auth.name : 'You', store.total, true),
-            ];
-            rows.sort((a, b) => b.c.compareTo(a.c));
-            final myIx = rows.indexWhere((r) => r.me);
+            if (!cloud.on) {
+              return _msg(
+                  'Rank dekhne ke liye online login zaruri hai.\nProfile me Logout karke dobara Login ya Sign up karo.');
+            }
+            if (loading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final list = rows;
+            if (list == null) {
+              return _msg('Rank load nahi hua. Internet check karo.');
+            }
+            _R at(int i) =>
+                i < list.length ? list[i] : const _R('-', 0, false, true);
+            final myIx = list.indexWhere((r) => r.me);
             return Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(children: [
@@ -154,28 +193,31 @@ class RankBoard extends StatelessWidget {
                   child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        _pod(rows[1], 2, 70),
-                        _pod(rows[0], 1, 100),
-                        _pod(rows[2], 3, 50),
+                        _pod(at(1), 2, 70),
+                        _pod(at(0), 1, 100),
+                        _pod(at(2), 3, 50),
                       ]),
                 ),
                 const SizedBox(height: 10),
                 Expanded(
                   child: ListView(children: [
-                    for (var i = 3; i < min(10, rows.length); i++)
-                      _row(rows[i], i + 1),
-                    if (myIx >= 10) ...[
+                    for (var i = 3; i < min(20, list.length); i++)
+                      _row(list[i], i + 1),
+                    if (myIx >= 20) ...[
                       const Padding(
                           padding: EdgeInsets.symmetric(vertical: 6),
                           child: Text('Aapka rank',
                               style: TextStyle(color: Colors.grey))),
-                      _row(rows[myIx], myIx + 1),
+                      _row(list[myIx], myIx + 1),
                     ],
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                          'Rank capital (total value) se banta hai. Baaki traders DEMO hain, asli users server judne par aayenge.',
-                          style: TextStyle(color: Colors.grey, fontSize: 11.5)),
+                          failed
+                              ? 'Naya data nahi aaya, internet check karo.'
+                              : 'Rank P&L % se banta hai (Add Money aur bonus ka paisa nahi gina jata). Sab asli users hain.',
+                          style: const TextStyle(
+                              color: Colors.grey, fontSize: 11.5)),
                     ),
                   ]),
                 ),
