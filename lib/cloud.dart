@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // Supabase server. Ye publishable key public hoti hai, secret nahi.
 const sbUrl = 'https://nnmelxostfhzizrsqsom.supabase.co';
+// Invite link (landing page). Play Store aane par ise badal denge.
+const inviteSite = 'https://pk2736098-rgb.github.io/';
 const sbKey = 'sb_publishable_TrSunoBRBMwAN2gFLkNYRw_AhkoMOHF';
 
 class TopP {

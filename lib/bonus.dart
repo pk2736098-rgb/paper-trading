@@ -75,7 +75,7 @@ class Bonus extends ChangeNotifier {
     if (used.contains(c)) return 'Ye code pehle use ho chuka hai';
     if (used.length >= 5) return 'Zyada se zyada 5 codes use ho sakte hain';
     used.add(c);
-    grant(1000);
+    grant(10000);
     return null;
   }
 
@@ -84,11 +84,11 @@ class Bonus extends ChangeNotifier {
     final r = await cloud.redeemReferral(code);
     if (r != 'ok') return r;
     used.add(code.trim().toUpperCase());
-    grant(1000);
+    grant(10000);
     return null;
   }
 
-  // Doston ne mera code use kiya to har dost ke $1000
+  // Doston ne mera code use kiya to har dost ke $10,000
   Future<void> syncRefs() async {
     if (!cloud.on) return;
     await cloud.loadMe();
@@ -98,7 +98,7 @@ class Bonus extends ChangeNotifier {
     }
     final n = cloud.refCount;
     if (n > claimedRefs) {
-      final add = (n - claimedRefs) * 1000.0;
+      final add = (n - claimedRefs) * 10000.0;
       claimedRefs = n;
       grant(add);
     } else {

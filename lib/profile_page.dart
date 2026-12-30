@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:image_picker/image_picker.dart';
 import 'common.dart';
 import 'auth.dart';
@@ -318,6 +319,37 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _logout() async {
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+              backgroundColor: const Color(0xFF151B2E),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  side: const BorderSide(color: Color(0x553B82F6))),
+              icon: const Icon(Icons.logout_rounded,
+                  size: 34, color: Color(0xFF3B82F6)),
+              title: const Text('Logout',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w800)),
+              content: const Text('Kya aap sach me logout karna chahte ho?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Color(0xFFB6BED2))),
+              actionsAlignment: MainAxisAlignment.center,
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c, false),
+                    child: const Text('Cancel')),
+                FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF3B82F6)),
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('Logout')),
+              ],
+            ));
+    if (ok == true) auth.logout();
+  }
+
   Future<void> _deleteAccount() async {
     if (await _confirm('Account delete karo?',
         'Aapka account server se hamesha ke liye delete ho jayega (rank aur posts bhi). Wapas nahi aayega.')) {
@@ -361,13 +393,13 @@ class _ProfilePageState extends State<ProfilePage> {
             ));
     if (code == null || !mounted) return;
     final e = await bonus.redeemOnline(code);
-    _snack(e ?? '\$1000 mil gaye!');
+    _snack(e ?? '\$10,000 mil gaye!');
   }
 
   Widget _refer() {
     final code = cloud.refCode.isEmpty ? '...' : cloud.refCode;
     final invite =
-        'Paper Trading Pro Max app try karo! Mera code: $code. Code daalne par \$1000 virtual cash milega.';
+        'Paper Trading Pro Max try karo! Mera code: $code\nDownload: $inviteSite?ref=$code\nCode daalne par \$10,000 virtual cash milega.';
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
@@ -403,7 +435,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 Text('Refer & Earn',
                     style: TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w800, color: _gold)),
-                Text('Har refer par \$1000 virtual cash',
+                Text('Har refer par \$10,000 virtual cash',
                     style: TextStyle(color: Color(0xFFD9C79A), fontSize: 12.5)),
               ])),
         ]),
@@ -434,8 +466,8 @@ class _ProfilePageState extends State<ProfilePage> {
                   style: OutlinedButton.styleFrom(
                       foregroundColor: _gold,
                       side: const BorderSide(color: Color(0x88F5C84C))),
-                  onPressed: () => _copy(invite, 'Invite message copy ho gaya'),
-                  child: const Text('Invite copy karo'))),
+                  onPressed: () => Share.share(invite),
+                  child: const Text('Link share karo'))),
           const SizedBox(width: 10),
           Expanded(
               child: FilledButton(
@@ -448,7 +480,7 @@ class _ProfilePageState extends State<ProfilePage> {
         const Padding(
           padding: EdgeInsets.only(top: 10),
           child: Text(
-              'Code server par check hota hai. Dost ka code daalne par use \$1000 milte hain, aur aapko bhi har dost ke \$1000 (max 5).',
+              'Code server par check hota hai. Dost ka code daalne par use \$10,000 milte hain, aur aapko bhi har dost ke \$10,000 (max 5).',
               style: TextStyle(color: Color(0xFF9C8F6A), fontSize: 11)),
         ),
       ]),
@@ -600,7 +632,7 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: _clearHistory),
         _tile(Icons.restart_alt, 'Practice account reset',
             sub: 'Balance wapas \$10,000', onTap: _resetAccount),
-        _tile(Icons.logout, 'Logout', onTap: auth.logout),
+        _tile(Icons.logout, 'Logout', onTap: _logout),
         _tile(Icons.delete_outline, 'Account delete karo',
             color: const Color(0xFFEF4444), onTap: _deleteAccount),
         const Padding(
