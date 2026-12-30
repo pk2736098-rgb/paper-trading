@@ -97,7 +97,7 @@ jobs:
       - name: Build APK with retry
         run: |
           for i in 1 2 3; do
-            flutter build apk --release 2>&1 | tee build.log
+            flutter build apk --release --obfuscate --split-debug-info=build/symbols 2>&1 | tee build.log
             if [ "${PIPESTATUS[0]}" -eq 0 ]; then exit 0; fi
             echo "Build failed, waiting before retry $i"
             sleep $((i * 40))
