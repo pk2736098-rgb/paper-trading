@@ -8,12 +8,25 @@ import 'common.dart';
 import 'auth.dart';
 import 'cloud.dart';
 import 'bonus.dart';
+import 'trade_log.dart';
+import 'month_stats.dart';
 import 'keep_colors.dart';
 
 const _blue = Color(0xFF3B82FF);
 
 // App kholte hi pehle ye premium Sign up / Login screen aati hai.
 String _usedLink = '';
+
+// Alag Gmail se login ho to naya account: $10,000 se fresh start
+void _freshIfNewAccount(String prev) {
+  final now = auth.email.toLowerCase();
+  if (prev.isNotEmpty && prev.toLowerCase() != now) {
+    store.reset();
+    tradeLog.clearAll();
+    bonus.clear();
+    monthStats.clear();
+  }
+}
 
 class LoginGate extends StatefulWidget {
   const LoginGate({super.key});
@@ -25,20 +38,14 @@ class _LoginGateState extends State<LoginGate>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _anim;
   StreamSubscription<Uri>? _sub;
-  late bool signup;
-  bool busy = false, gBusy = false, gotLink = false, showEmail = false;
+  bool gBusy = false, gotLink = false;
   bool native = false;
   String err = '';
-  final nameCtl = TextEditingController();
-  final emailCtl = TextEditingController();
-  final pwCtl = TextEditingController();
-  final pw2Ctl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    signup = !auth.hasAccount;
     _anim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 3600))
       ..repeat(reverse: true);
@@ -56,10 +63,6 @@ class _LoginGateState extends State<LoginGate>
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     _anim.dispose();
-    nameCtl.dispose();
-    emailCtl.dispose();
-    pwCtl.dispose();
-    pw2Ctl.dispose();
     super.dispose();
   }
 
@@ -78,6 +81,7 @@ class _LoginGateState extends State<LoginGate>
     if (u.toString() == _usedLink) return;
     _usedLink = u.toString();
     gotLink = true;
+    final prev = auth.email;
     if (mounted) setState(() => gBusy = true);
     final e = await auth.googleFinish(u);
     if (!mounted) return;
@@ -89,6 +93,7 @@ class _LoginGateState extends State<LoginGate>
       });
       return;
     }
+    _freshIfNewAccount(prev);
     bonus.syncRefs();
     cloud.pushScore(store.total, pnlPct(), force: true);
   }
@@ -100,6 +105,7 @@ class _LoginGateState extends State<LoginGate>
       gotLink = false;
       err = '';
     });
+    final prev = auth.email;
     // 1) App ke andar Google account chooser (bottom sheet)
     native = true;
     try {
@@ -129,6 +135,7 @@ class _LoginGateState extends State<LoginGate>
           });
           return;
         }
+        _freshIfNewAccount(prev);
         bonus.syncRefs();
         cloud.pushScore(store.total, pnlPct(), force: true);
         return;
@@ -151,33 +158,6 @@ class _LoginGateState extends State<LoginGate>
       });
     }
   }
-
-  Future<void> _submit() async {
-    if (busy) return;
-    FocusScope.of(context).unfocus();
-    if (signup && pwCtl.text != pw2Ctl.text) {
-      setState(() => err = 'Dono password same nahi hain');
-      return;
-    }
-    setState(() {
-      busy = true;
-      err = '';
-    });
-    final e = signup
-        ? await auth.signUpOnline(emailCtl.text, pwCtl.text, nameCtl.text)
-        : await auth.loginOnline(emailCtl.text, pwCtl.text);
-    if (!mounted) return;
-    setState(() {
-      busy = false;
-      err = e ?? '';
-    });
-    if (e == null) {
-      bonus.syncRefs();
-      cloud.pushScore(store.total, pnlPct(), force: true);
-    }
-  }
-
-  // ---------- pieces ----------
 
   Widget _logo() => AnimatedBuilder(
         animation: _anim,
@@ -399,86 +379,6 @@ class _LoginGateState extends State<LoginGate>
         ),
       );
 
-  Widget _seg(String t, bool on, VoidCallback f) => Expanded(
-        child: GestureDetector(
-          onTap: f,
-          child: Container(
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: on ? const Color(0xFF2B4FB8) : const Color(0xFF1A2032),
-                borderRadius: BorderRadius.circular(10)),
-            child: Text(t,
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, color: Colors.white)),
-          ),
-        ),
-      );
-
-  Widget _emailForm() => Container(
-        margin: const EdgeInsets.only(top: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF1B2136), Color(0xFF0E121E)]),
-            border: Border.all(color: const Color(0x33FFFFFF))),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            _seg('Sign up', signup, () => setState(() {
-                  signup = true;
-                  err = '';
-                })),
-            const SizedBox(width: 8),
-            _seg('Login', !signup, () => setState(() {
-                  signup = false;
-                  err = '';
-                })),
-          ]),
-          const SizedBox(height: 14),
-          if (signup)
-            TextField(
-                controller: nameCtl,
-                decoration: const InputDecoration(
-                    labelText: 'Naam (optional)',
-                    prefixIcon: Icon(Icons.person_outline))),
-          TextField(
-              controller: emailCtl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                  labelText: 'Gmail',
-                  hintText: 'example@gmail.com',
-                  prefixIcon: Icon(Icons.mail_outline))),
-          TextField(
-              controller: pwCtl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                  labelText: 'Password',
-                  prefixIcon: Icon(Icons.lock_outline))),
-          if (signup)
-            TextField(
-                controller: pw2Ctl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'Password dobara',
-                    prefixIcon: Icon(Icons.lock_outline))),
-          const SizedBox(height: 14),
-          SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                  onPressed: busy ? null : _submit,
-                  child: busy
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : Text(signup ? 'Account banao' : 'Login'))),
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) => KeepColors(
         child: Scaffold(
@@ -506,16 +406,6 @@ class _LoginGateState extends State<LoginGate>
                           child: Text(err,
                               textAlign: TextAlign.center,
                               style: const TextStyle(color: Color(0xFFFF6B6B)))),
-                    const SizedBox(height: 6),
-                    TextButton(
-                        onPressed: () =>
-                            setState(() => showEmail = !showEmail),
-                        child: Text(
-                            showEmail
-                                ? 'Email form chhupao'
-                                : 'Gmail + password se login',
-                            style: const TextStyle(color: Color(0xFF8DBBFF)))),
-                    if (showEmail) _emailForm(),
                     const SizedBox(height: 10),
                     const Text(
                         'No real money involved. This is a paper trading platform.',

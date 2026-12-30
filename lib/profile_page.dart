@@ -338,6 +338,10 @@ class _ProfilePageState extends State<ProfilePage> {
         _snack(e);
         return;
       }
+      store.reset();
+      tradeLog.clearAll();
+      bonus.clear();
+      monthStats.clear();
       setState(() => signup = true);
     }
   }
