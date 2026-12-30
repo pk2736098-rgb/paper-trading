@@ -17,8 +17,10 @@ const _blue = Color(0xFF3B82FF);
 String _usedLink = '';
 
 // Gmail badle to uska apna data wapas aata hai (naya ho to $10,000 fresh)
-Future<void> _freshIfNewAccount(String prev) =>
-    acctData.switchTo(prev, auth.email);
+Future<void> _freshIfNewAccount(String prev) async {
+  await acctData.switchTo(prev, auth.email);
+  await acctData.restoreFromCloud();
+}
 
 class LoginGate extends StatefulWidget {
   const LoginGate({super.key});

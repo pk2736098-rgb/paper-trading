@@ -288,6 +288,37 @@ class Cloud extends ChangeNotifier {
         extra: {'Prefer': 'return=minimal'});
   }
 
+  // ---------- backup ----------
+
+  Future<int?> pushBackup(Map<String, String> data) async {
+    if (!on) return null;
+    if (!await _ok()) return null;
+    final r = await _raw('POST', '/rest/v1/rpc/save_backup',
+        body: {'p_data': data});
+    if (r == null || r.statusCode >= 300) return null;
+    try {
+      final v = jsonDecode(r.body);
+      if (v is String) return DateTime.parse(v).millisecondsSinceEpoch;
+    } catch (_) {}
+    return null;
+  }
+
+  // null = network/error, {} = server par kuch nahi
+  Future<Map<String, dynamic>?> pullBackup() async {
+    if (!on) return null;
+    if (!await _ok()) return null;
+    final r = await _raw(
+        'GET', '/rest/v1/account_data?user_id=eq.$uid&select=data,updated_at');
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      final l = jsonDecode(r.body) as List;
+      if (l.isEmpty) return {};
+      return Map<String, dynamic>.from(l.first as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
   // ---------- rank ----------
 
   Future<void> pushScore(double equity, double pct, {bool force = false}) async {

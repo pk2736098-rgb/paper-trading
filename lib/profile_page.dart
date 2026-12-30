@@ -326,7 +326,10 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _logout() async {
     final ok = await _confirm('Logout', 'Are you sure you want to logout?',
         icon: Icons.logout_rounded, yes: 'Logout');
-    if (ok) auth.logout();
+    if (ok) {
+      await acctData.backup(force: true);
+      auth.logout();
+    }
   }
 
   Future<void> _deleteAccount() async {

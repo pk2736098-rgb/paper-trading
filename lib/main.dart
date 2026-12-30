@@ -13,6 +13,7 @@ import 'home_cards.dart';
 import 'trade_log.dart';
 import 'auth.dart';
 import 'bonus.dart';
+import 'acct_data.dart';
 import 'pin_lock.dart';
 import 'portfolio_page.dart';
 import 'profile_page.dart';
@@ -45,6 +46,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     tradeLog.load();
     bonus.load().then((_) async {
       await cloud.load();
+      acctData.start();
       await bonus.syncRefs();
     });
     store.addListener(_pushScore);
