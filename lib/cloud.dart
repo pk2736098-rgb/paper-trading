@@ -209,7 +209,21 @@ class Cloud extends ChangeNotifier {
     return null;
   }
 
-  void logout() => _clear();
+  void logout() {
+    // server par bhi session band karo (purana token dobara kaam na kare)
+    final t = token;
+    _clear();
+    if (t.isNotEmpty) {
+      http
+          .post(Uri.parse('$sbUrl/auth/v1/logout'), headers: {
+            'apikey': sbKey,
+            'Authorization': 'Bearer $t',
+            'Content-Type': 'application/json'
+          })
+          .timeout(const Duration(seconds: 10))
+          .catchError((_) => http.Response('', 500));
+    }
+  }
 
   Future<String?> deleteAccount() async {
     if (!on) return null;

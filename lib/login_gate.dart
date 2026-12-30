@@ -12,6 +12,8 @@ import 'keep_colors.dart';
 const _blue = Color(0xFF3B82FF);
 
 // App kholte hi pehle ye premium Sign up / Login screen aati hai.
+String _usedLink = '';
+
 class LoginGate extends StatefulWidget {
   const LoginGate({super.key});
   @override
@@ -70,6 +72,9 @@ class _LoginGateState extends State<LoginGate>
 
   Future<void> _onLink(Uri u) async {
     if (u.scheme != 'ptpm') return;
+    // ek hi link dobara use na ho (logout ke baad purana link auto-login na kare)
+    if (u.toString() == _usedLink) return;
+    _usedLink = u.toString();
     gotLink = true;
     if (mounted) setState(() => gBusy = true);
     final e = await auth.googleFinish(u);
