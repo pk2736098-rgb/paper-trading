@@ -51,10 +51,7 @@ class MonthStats extends ChangeNotifier {
   bool _on = false;
   Timer? _timer;
 
-  Future<void> load() async {
-    if (_on) return;
-    _on = true;
-    final p = await SharedPreferences.getInstance();
+  void _read(SharedPreferences p) {
     final raw = p.getString('month_stats_v1');
     if (raw != null) {
       try {
@@ -88,6 +85,25 @@ class MonthStats extends ChangeNotifier {
         _addDay(r[0].toInt(), r[1].toDouble(), r[2].toDouble());
       }
     }
+  }
+
+  Future<void> reloadData() async {
+    rows.clear();
+    archive.clear();
+    days.clear();
+    lastClosed = 0;
+    curKey = '';
+    curDay = '';
+    _read(await SharedPreferences.getInstance());
+    _scan();
+    notifyListeners();
+  }
+
+  Future<void> load() async {
+    if (_on) return;
+    _on = true;
+    final p = await SharedPreferences.getInstance();
+    _read(p);
     tradeLog.addListener(_scan);
     _scan();
     _roll();

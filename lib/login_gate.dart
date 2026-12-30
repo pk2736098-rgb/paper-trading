@@ -8,8 +8,7 @@ import 'common.dart';
 import 'auth.dart';
 import 'cloud.dart';
 import 'bonus.dart';
-import 'trade_log.dart';
-import 'month_stats.dart';
+import 'acct_data.dart';
 import 'keep_colors.dart';
 
 const _blue = Color(0xFF3B82FF);
@@ -17,16 +16,9 @@ const _blue = Color(0xFF3B82FF);
 // App kholte hi pehle ye premium Sign up / Login screen aati hai.
 String _usedLink = '';
 
-// Alag Gmail se login ho to naya account: $10,000 se fresh start
-void _freshIfNewAccount(String prev) {
-  final now = auth.email.toLowerCase();
-  if (prev.isNotEmpty && prev.toLowerCase() != now) {
-    store.reset();
-    tradeLog.clearAll();
-    bonus.clear();
-    monthStats.clear();
-  }
-}
+// Gmail badle to uska apna data wapas aata hai (naya ho to $10,000 fresh)
+Future<void> _freshIfNewAccount(String prev) =>
+    acctData.switchTo(prev, auth.email);
 
 class LoginGate extends StatefulWidget {
   const LoginGate({super.key});
@@ -93,7 +85,7 @@ class _LoginGateState extends State<LoginGate>
       });
       return;
     }
-    _freshIfNewAccount(prev);
+    await _freshIfNewAccount(prev);
     bonus.syncRefs();
     cloud.pushScore(store.total, pnlPct(), force: true);
   }
@@ -135,7 +127,7 @@ class _LoginGateState extends State<LoginGate>
           });
           return;
         }
-        _freshIfNewAccount(prev);
+        await _freshIfNewAccount(prev);
         bonus.syncRefs();
         cloud.pushScore(store.total, pnlPct(), force: true);
         return;

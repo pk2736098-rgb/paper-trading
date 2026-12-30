@@ -13,6 +13,7 @@ import 'bonus.dart';
 import 'social.dart';
 import 'profile_hero.dart';
 import 'month_stats.dart';
+import 'acct_data.dart';
 import 'rank_page.dart';
 import 'pin_flow.dart';
 
@@ -332,6 +333,7 @@ class _ProfilePageState extends State<ProfilePage> {
     if (await _confirm('Delete account?',
         'Your account will be permanently deleted from the server, including your rank and posts. This cannot be undone.',
         icon: Icons.delete_forever_rounded, yes: 'Delete', danger: true)) {
+      final em = auth.email;
       final e = await auth.removeAccount();
       if (!mounted) return;
       if (e != null) {
@@ -342,6 +344,7 @@ class _ProfilePageState extends State<ProfilePage> {
       tradeLog.clearAll();
       bonus.clear();
       monthStats.clear();
+      acctData.forget(em);
       setState(() => signup = true);
     }
   }
