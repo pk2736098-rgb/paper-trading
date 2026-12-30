@@ -22,7 +22,12 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-${{ hashFiles('pubspec.yaml') }}
           restore-keys: gradle-
-      - run: flutter create . --platforms=android --project-name paper_trading
+      - run: flutter create . --platforms=android --project-name paper_trading --org com.ptpm
+      - name: Fixed signing key (Google login ke liye same SHA-1)
+        run: |
+          mkdir -p ~/.android
+          cp ptpm.keystore ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep -E "SHA1|SHA256" | while IFS= read -r l; do echo "::notice::$l"; done
       - run: sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
       - name: Google login deep link
         run: |
