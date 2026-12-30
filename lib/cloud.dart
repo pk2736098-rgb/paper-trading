@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 // Supabase server. Ye publishable key public hoti hai, secret nahi.
 const sbUrl = 'https://nnmelxostfhzizrsqsom.supabase.co';
 // Invite link (landing page). Play Store aane par ise badal denge.
+// Google Web client ID (public). App ke andar Google chooser ke liye.
+const googleWebClientId =
+    '354589271995-sfujd209kkrjdk8nq9grj5hfo8b5eeqm.apps.googleusercontent.com';
 const inviteSite = 'https://pk2736098-rgb.github.io/';
 const sbKey = 'sb_publishable_TrSunoBRBMwAN2gFLkNYRw_AhkoMOHF';
 
@@ -182,6 +185,28 @@ class Cloud extends ChangeNotifier {
       token = '';
       return 'Google login nahi ho paya';
     }
+    _save();
+    await loadMe();
+    notifyListeners();
+    return null;
+  }
+
+  // Google chooser (app ke andar) se mila id token Supabase ko do
+  Future<String?> sessionFromGoogleToken(String idToken, String? access) async {
+    final r = await _raw('POST', '/auth/v1/token?grant_type=id_token',
+        body: {
+          'provider': 'google',
+          'id_token': idToken,
+          if (access != null && access.isNotEmpty) 'access_token': access,
+        },
+        auth: false);
+    if (r == null || r.statusCode >= 300) return _err(r);
+    if (!_session(r)) return 'Google login nahi ho paya';
+    try {
+      final j = jsonDecode(r.body) as Map<String, dynamic>;
+      final u = j['user'];
+      if (u is Map) email = (u['email'] ?? '') as String;
+    } catch (_) {}
     _save();
     await loadMe();
     notifyListeners();

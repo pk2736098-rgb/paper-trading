@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'common.dart';
 import 'auth.dart';
 import 'cloud.dart';
@@ -26,6 +27,7 @@ class _LoginGateState extends State<LoginGate>
   StreamSubscription<Uri>? _sub;
   late bool signup;
   bool busy = false, gBusy = false, gotLink = false, showEmail = false;
+  bool native = false;
   String err = '';
   final nameCtl = TextEditingController();
   final emailCtl = TextEditingController();
@@ -65,7 +67,7 @@ class _LoginGateState extends State<LoginGate>
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed && gBusy) {
       Future.delayed(const Duration(seconds: 3), () {
-        if (mounted && gBusy && !gotLink) setState(() => gBusy = false);
+        if (mounted && gBusy && !gotLink && !native) setState(() => gBusy = false);
       });
     }
   }
@@ -98,6 +100,45 @@ class _LoginGateState extends State<LoginGate>
       gotLink = false;
       err = '';
     });
+    // 1) App ke andar Google account chooser (bottom sheet)
+    native = true;
+    try {
+      final gs = GoogleSignIn(
+          scopes: const ['email', 'profile'],
+          serverClientId: googleWebClientId);
+      try {
+        await gs.signOut();
+      } catch (_) {}
+      final acc = await gs.signIn();
+      if (acc == null) {
+        // user ne chooser band kar diya
+        native = false;
+        if (mounted) setState(() => gBusy = false);
+        return;
+      }
+      final a = await acc.authentication;
+      final id = a.idToken;
+      if (id != null && id.isNotEmpty) {
+        final e = await auth.googleNative(id, a.accessToken);
+        native = false;
+        if (!mounted) return;
+        if (e != null) {
+          setState(() {
+            gBusy = false;
+            err = e;
+          });
+          return;
+        }
+        bonus.syncRefs();
+        cloud.pushScore(store.total, pnlPct(), force: true);
+        return;
+      }
+    } catch (_) {
+      // chooser nahi khula, browser wala tareeka try karo
+    }
+    native = false;
+    if (!mounted) return;
+    // 2) Backup: browser se login
     var ok = false;
     try {
       ok = await launchUrl(cloud.googleUri,
@@ -106,7 +147,7 @@ class _LoginGateState extends State<LoginGate>
     if (!ok && mounted) {
       setState(() {
         gBusy = false;
-        err = 'Browser nahi khul paya';
+        err = 'Google login nahi khul paya';
       });
     }
   }

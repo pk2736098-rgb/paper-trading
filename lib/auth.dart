@@ -126,6 +126,15 @@ class AuthStore extends ChangeNotifier {
     return null;
   }
 
+  Future<String?> googleNative(String idToken, String? access) async {
+    final err = await cloud.sessionFromGoogleToken(idToken, access);
+    if (err != null) return err;
+    final e = cloud.email.toLowerCase();
+    final n = cloud.name.isNotEmpty ? cloud.name : e.split('@').first;
+    _adopt(e, '', n);
+    return null;
+  }
+
   Future<String?> loginOnline(String e, String pw) async {
     e = e.trim().toLowerCase();
     if (!_gmail.hasMatch(e)) return 'Sahi Gmail likho (example@gmail.com)';

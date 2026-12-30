@@ -168,20 +168,20 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // ---------- dialogs ----------
 
-  Future<bool> _confirm(String title, String body) async {
+  Future<bool> _confirm(String title, String body,
+      {IconData icon = Icons.help_outline_rounded,
+      String yes = 'Yes',
+      bool danger = false}) async {
     final r = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
-              title: Text(title),
-              content: Text(body),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: const Text('Nahi')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(c, true),
-                    child: const Text('Haan')),
-              ],
+        builder: (c) => _PDialog(
+              icon: icon,
+              title: title,
+              message: body,
+              confirm: yes,
+              danger: danger,
+              onCancel: () => Navigator.pop(c, false),
+              onConfirm: () => Navigator.pop(c, true),
             ));
     return r == true;
   }
@@ -190,17 +190,20 @@ class _ProfilePageState extends State<ProfilePage> {
     final ctl = TextEditingController(text: initial);
     return showDialog<String>(
         context: context,
-        builder: (c) => AlertDialog(
-              title: Text(title),
-              content: TextField(controller: ctl, autofocus: true),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(c, ctl.text),
-                    child: const Text('Save')),
-              ],
+        builder: (c) => _PDialog(
+              icon: Icons.edit_rounded,
+              title: title,
+              confirm: 'Save',
+              body: TextField(
+                controller: ctl,
+                autofocus: true,
+                maxLength: 20,
+                style: const TextStyle(color: Colors.white, fontSize: 17),
+                cursorColor: const Color(0xFF3B82F6),
+                decoration: _pField('Your name'),
+              ),
+              onCancel: () => Navigator.pop(c),
+              onConfirm: () => Navigator.pop(c, ctl.text),
             ));
   }
 
@@ -208,26 +211,24 @@ class _ProfilePageState extends State<ProfilePage> {
     final ctl = TextEditingController();
     return showDialog<String>(
         context: context,
-        builder: (c) => AlertDialog(
-              title: Text(title),
-              content: TextField(
+        builder: (c) => _PDialog(
+              icon: Icons.lock_rounded,
+              title: title,
+              confirm: 'OK',
+              body: TextField(
                 controller: ctl,
                 autofocus: true,
                 obscureText: true,
                 keyboardType: TextInputType.number,
                 maxLength: 4,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 24, letterSpacing: 8),
-                decoration: const InputDecoration(counterText: ''),
+                cursorColor: const Color(0xFF3B82F6),
+                style: const TextStyle(
+                    color: Colors.white, fontSize: 24, letterSpacing: 8),
+                decoration: _pField(''),
               ),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(c, ctl.text),
-                    child: const Text('OK')),
-              ],
+              onCancel: () => Navigator.pop(c),
+              onConfirm: () => Navigator.pop(c, ctl.text),
             ));
   }
 
@@ -242,16 +243,16 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _oldSetPin() async {
     if (auth.pinSet) {
-      final old = await _askPin('Purana MPIN');
+      final old = await _askPin('Enter old PIN');
       if (!mounted || old == null) return;
       if (!auth.checkPin(old)) {
         _snack('Purana MPIN galat hai');
         return;
       }
     }
-    final a = await _askPin('Naya MPIN (4 ank)');
+    final a = await _askPin('Enter new PIN');
     if (!mounted || a == null) return;
-    final b = await _askPin('MPIN dobara dalo');
+    final b = await _askPin('Confirm new PIN');
     if (!mounted || b == null) return;
     if (a != b) {
       _snack('Dono MPIN alag hain');
@@ -268,7 +269,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _oldOffPin() async {
-    final old = await _askPin('MPIN dalo');
+    final old = await _askPin('Enter PIN');
     if (!mounted || old == null) return;
     if (!auth.checkPin(old)) {
       _snack('MPIN galat hai');
@@ -279,7 +280,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _rename() async {
-    final n = await _askText('Naam badlo', auth.name);
+    final n = await _askText('Change name', auth.name);
     if (n != null) auth.setName(n);
   }
 
@@ -302,15 +303,17 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _clearHistory() async {
-    if (await _confirm('History saaf karo?', 'Saare purane trades hat jayenge.')) {
+    if (await _confirm('Clear trade history?', 'All your old trades will be removed.',
+        icon: Icons.history_rounded, yes: 'Clear')) {
       tradeLog.clearHistory();
       _snack('History saaf ho gayi');
     }
   }
 
   Future<void> _resetAccount() async {
-    if (await _confirm('Practice account reset?',
-        'Balance wapas \$10,000 ho jayega aur saari positions, history aur bonus hat jayenge.')) {
+    if (await _confirm('Reset practice account?',
+        'Your balance will go back to \$10,000 and all positions, history and bonus will be removed.',
+        icon: Icons.restart_alt_rounded, yes: 'Reset', danger: true)) {
       store.reset();
       tradeLog.clearAll();
       bonus.clear();
@@ -320,39 +323,15 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _logout() async {
-    final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-              backgroundColor: const Color(0xFF151B2E),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: const BorderSide(color: Color(0x553B82F6))),
-              icon: const Icon(Icons.logout_rounded,
-                  size: 34, color: Color(0xFF3B82F6)),
-              title: const Text('Logout',
-                  style: TextStyle(
-                      color: Colors.white, fontWeight: FontWeight.w800)),
-              content: const Text('Kya aap sach me logout karna chahte ho?',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Color(0xFFB6BED2))),
-              actionsAlignment: MainAxisAlignment.center,
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c, false),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF3B82F6)),
-                    onPressed: () => Navigator.pop(c, true),
-                    child: const Text('Logout')),
-              ],
-            ));
-    if (ok == true) auth.logout();
+    final ok = await _confirm('Logout', 'Are you sure you want to logout?',
+        icon: Icons.logout_rounded, yes: 'Logout');
+    if (ok) auth.logout();
   }
 
   Future<void> _deleteAccount() async {
-    if (await _confirm('Account delete karo?',
-        'Aapka account server se hamesha ke liye delete ho jayega (rank aur posts bhi). Wapas nahi aayega.')) {
+    if (await _confirm('Delete account?',
+        'Your account will be permanently deleted from the server, including your rank and posts. This cannot be undone.',
+        icon: Icons.delete_forever_rounded, yes: 'Delete', danger: true)) {
       final e = await auth.removeAccount();
       if (!mounted) return;
       if (e != null) {
@@ -374,22 +353,26 @@ class _ProfilePageState extends State<ProfilePage> {
     final ctl = TextEditingController();
     final code = await showDialog<String>(
         context: context,
-        builder: (c) => AlertDialog(
-              title: const Text('Dost ka code'),
-              content: TextField(
+        builder: (c) => _PDialog(
+              icon: Icons.card_giftcard_rounded,
+              title: "Enter friend's code",
+              message: 'You get \$10,000 virtual cash.',
+              confirm: 'Redeem',
+              body: TextField(
                 controller: ctl,
                 autofocus: true,
+                textAlign: TextAlign.center,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(hintText: 'PTPMXXXXXX'),
+                cursorColor: const Color(0xFF3B82F6),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 2),
+                decoration: _pField('PTPMXXXXXX'),
               ),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(c),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(c, ctl.text),
-                    child: const Text('Redeem')),
-              ],
+              onCancel: () => Navigator.pop(c),
+              onConfirm: () => Navigator.pop(c, ctl.text),
             ));
     if (code == null || !mounted) return;
     final e = await bonus.redeemOnline(code);
@@ -612,7 +595,7 @@ class _ProfilePageState extends State<ProfilePage> {
   List<Widget> _items() => [
         ProfileHero(onPhoto: _pickPhoto),
         _refer(),
-        _tile(Icons.edit_outlined, 'Naam badlo', sub: auth.name, onTap: _rename),
+        _tile(Icons.edit_outlined, 'Change name', sub: auth.name, onTap: _rename),
         _tile(Icons.pin_outlined, 'MPIN lock',
             sub: auth.pinSet ? 'Chalu (app kholte hi poochega)' : 'Band',
             trailing: Switch(
@@ -740,3 +723,128 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
       );
 }
+
+
+// ---------- premium dialog (sabhi boxes ka ek hi design) ----------
+
+class _PDialog extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? message;
+  final Widget? body;
+  final String confirm, cancel;
+  final bool danger;
+  final VoidCallback onConfirm, onCancel;
+  const _PDialog({
+    required this.icon,
+    required this.title,
+    this.message,
+    this.body,
+    required this.confirm,
+    this.cancel = 'Cancel',
+    this.danger = false,
+    required this.onConfirm,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = danger ? const Color(0xFFEF4444) : const Color(0xFF3B82F6);
+    final glow = danger ? const Color(0x44EF4444) : const Color(0x443B82F6);
+    final edge = danger ? const Color(0x77EF4444) : const Color(0x773B82F6);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 24),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 26, 22, 20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF1C2646), Color(0xFF0D1325)]),
+          border: Border.all(color: edge, width: 1.2),
+          boxShadow: [
+            BoxShadow(color: glow, blurRadius: 36, spreadRadius: 1),
+            const BoxShadow(
+                color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 12)),
+          ],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [accent, danger ? const Color(0xFF991B1B) : const Color(0xFF1D4ED8)]),
+              boxShadow: [BoxShadow(color: glow, blurRadius: 22)],
+            ),
+            child: Icon(icon, color: Colors.white, size: 30),
+          ),
+          const SizedBox(height: 16),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: .2)),
+          if (message != null) ...[
+            const SizedBox(height: 10),
+            Text(message!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: Color(0xFFB6BED2), fontSize: 14.5, height: 1.45)),
+          ],
+          if (body != null) ...[const SizedBox(height: 16), body!],
+          const SizedBox(height: 24),
+          Row(children: [
+            Expanded(
+                child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(50),
+                        shape: const StadiumBorder(),
+                        side: const BorderSide(color: Color(0x44FFFFFF))),
+                    onPressed: onCancel,
+                    child: Text(cancel,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w700)))),
+            const SizedBox(width: 12),
+            Expanded(
+                child: FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(50),
+                        elevation: 6,
+                        shadowColor: glow,
+                        shape: const StadiumBorder()),
+                    onPressed: onConfirm,
+                    child: Text(confirm,
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w800)))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+InputDecoration _pField(String hint) => InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(color: Color(0x66FFFFFF)),
+      counterText: '',
+      filled: true,
+      fillColor: const Color(0x22FFFFFF),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+      focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.4)),
+    );
