@@ -253,17 +253,50 @@ const _yTf = {
 final Map<String, List<List<dynamic>>> _kCache = {};
 final Map<String, DateTime> _kTime = {};
 
+// 4h candle: UTC ke 4-ghante ke bucket (Binance jaisa), index se nahi
 List<List<double>> _merge4(List<List<double>> a) {
+  const b = 14400000.0;
   final out = <List<double>>[];
-  for (var i = 0; i < a.length; i += 4) {
-    final g = a.sublist(i, i + 4 > a.length ? a.length : i + 4);
-    var hi = g.first[2], lo = g.first[3], v = 0.0;
-    for (final x in g) {
-      if (x[2] > hi) hi = x[2];
-      if (x[3] < lo) lo = x[3];
-      v += x[5];
+  double key = -1;
+  for (final x in a) {
+    final k = (x[0] / b).floorToDouble();
+    if (out.isNotEmpty && k == key) {
+      final l = out.last;
+      if (x[2] > l[2]) l[2] = x[2];
+      if (x[3] < l[3]) l[3] = x[3];
+      l[4] = x[4];
+      l[5] += x[5];
+    } else {
+      key = k;
+      out.add([k * b, x[1], x[2], x[3], x[4], x[5]]);
     }
-    out.add([g.first[0], g.first[1], hi, lo, g.last[4], v]);
+  }
+  return out;
+}
+
+const _tfMs = <String, double>{
+  '1m': 60000,
+  '5m': 300000,
+  '15m': 900000,
+  '1h': 3600000,
+  '4h': 3600000,
+  '1d': 86400000,
+};
+
+// Yahoo har baar ek adha-adhura "live" row bhejta hai (alag time ke saath).
+// Agar row pichhli se 1 candle se kam door hai to wo usi candle ka hissa hai.
+List<List<double>> _dedupe(List<List<double>> a, double ms) {
+  final out = <List<double>>[];
+  for (final x in a) {
+    if (out.isNotEmpty && x[0] - out.last[0] < ms * 0.9) {
+      final l = out.last;
+      if (x[2] > l[2]) l[2] = x[2];
+      if (x[3] < l[3]) l[3] = x[3];
+      l[4] = x[4];
+      if (x[5] > l[5]) l[5] = x[5];
+    } else {
+      out.add(List<double>.from(x));
+    }
   }
   return out;
 }
@@ -313,6 +346,7 @@ Future<List<List<dynamic>>> yahooKlines(String s, String tf) async {
         (i < vv.length && vv[i] != null) ? (vv[i] as num).toDouble() : 0.0,
       ]);
     }
+    rows = _dedupe(rows, _tfMs[tf] ?? 900000);
     if (tf == '4h') rows = _merge4(rows);
     final out = <List<dynamic>>[
       for (final x in rows)

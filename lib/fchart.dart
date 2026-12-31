@@ -144,12 +144,58 @@ class _FullChartState extends State<FullChartPage> {
             if (j >= 0 && candles[j].t == c.t) {
               candles[j] = c;
             } else if (j == candles.length - 1) {
-              candles.add(c);
+              final ms = _ivMs(t);
+              final l = candles[j];
+              if (c.t - l.t < ms * 0.9) {
+                // adhura live row: usi candle me jodo, nayi candle mat banao
+                candles[j] = Candle(l.t, l.o, max(l.h, c.h), min(l.l, c.l),
+                    c.c, max(l.v, c.v));
+              } else {
+                candles.add(c);
+              }
             }
           }
+          _liveTick();
         }
       });
     } catch (_) {}
+  }
+
+  double _ivMs(String t) {
+    switch (t) {
+      case '1m':
+        return 60000;
+      case '5m':
+        return 300000;
+      case '15m':
+        return 900000;
+      case '1h':
+        return 3600000;
+      case '4h':
+        return 14400000;
+      default:
+        return 86400000;
+    }
+  }
+
+  // Forex / gold me Yahoo kabhi candle nahi deta: live bhav se current
+  // candle chalti rahe. Bhav badla ho tabhi nayi candle banti hai.
+  void _liveTick() {
+    if (!isYahoo(sym) || candles.isEmpty) return;
+    if (tf != '1m' && tf != '5m' && tf != '15m') return;
+    if (sym.startsWith('^') || sym.contains('.')) return;
+    final p = store.price[sym];
+    if (p == null || p <= 0) return;
+    final ms = _ivMs(tf);
+    final now = DateTime.now().millisecondsSinceEpoch.toDouble();
+    final bucket = (now / ms).floorToDouble() * ms;
+    final l = candles.last;
+    if (l.t >= bucket) {
+      candles[candles.length - 1] =
+          Candle(l.t, l.o, max(l.h, p), min(l.l, p), p, l.v);
+    } else if (p != l.c && bucket - l.t < ms * 3) {
+      candles.add(Candle(bucket, l.c, max(l.c, p), min(l.c, p), p, 0));
+    }
   }
 
   Future<void> _loadDrawings() async {
