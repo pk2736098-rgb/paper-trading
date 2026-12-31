@@ -170,10 +170,12 @@ class _CommunityState extends State<CommunityPage> {
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                       children: [
                         if (social.failed)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 10),
-                            child: Text('Naya data nahi aaya, internet check karo.',
-                                style: TextStyle(color: Colors.grey, fontSize: 12)),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                                'Naya data nahi aaya (${cloud.postsErr}). Neeche kheench kar refresh karo.',
+                                style: const TextStyle(
+                                    color: Colors.grey, fontSize: 12)),
                           ),
                         if (posts.isEmpty && !social.loading && !social.failed)
                           const Padding(

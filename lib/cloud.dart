@@ -371,28 +371,64 @@ class Cloud extends ChangeNotifier {
 
   // ---------- community ----------
 
+  String postsErr = '';
+
   Future<List<CPost>?> fetchPosts() async {
-    if (!await _ok()) return null;
+    postsErr = '';
+    if (!await _ok()) {
+      postsErr = 'login';
+      return null;
+    }
     final r = await _raw('GET',
-        '/rest/v1/posts?select=id,user_id,body,tag,created_at,profiles(name),post_likes(user_id)&order=created_at.desc&limit=60');
-    if (r == null || r.statusCode != 200) return null;
+        '/rest/v1/posts?select=id,user_id,body,tag,created_at&order=created_at.desc&limit=60');
+    if (r == null) {
+      postsErr = 'internet';
+      return null;
+    }
+    if (r.statusCode != 200) {
+      postsErr = '${r.statusCode} ${_err(r)}';
+      return null;
+    }
     try {
+      final rows = jsonDecode(r.body) as List;
+      if (rows.isEmpty) return <CPost>[];
+      final ids = [for (final e in rows) (e['id'] as num).toInt()];
+      final uids = {for (final e in rows) '${e['user_id']}'}.toList();
+      final names = <String, String>{};
+      final likeCount = <int, int>{};
+      final mine = <int>{};
+      final rn = await _raw('GET',
+          '/rest/v1/profiles?select=id,name&id=in.(${uids.join(',')})');
+      if (rn != null && rn.statusCode == 200) {
+        for (final e in (jsonDecode(rn.body) as List)) {
+          names['${e['id']}'] = '${e['name'] ?? 'Trader'}';
+        }
+      }
+      final rl = await _raw('GET',
+          '/rest/v1/post_likes?select=post_id,user_id&post_id=in.(${ids.join(',')})');
+      if (rl != null && rl.statusCode == 200) {
+        for (final e in (jsonDecode(rl.body) as List)) {
+          final pid = (e['post_id'] as num).toInt();
+          likeCount[pid] = (likeCount[pid] ?? 0) + 1;
+          if ('${e['user_id']}' == uid) mine.add(pid);
+        }
+      }
       final out = <CPost>[];
-      for (final e in (jsonDecode(r.body) as List)) {
-        final likes = (e['post_likes'] as List?) ?? const [];
-        final pr = e['profiles'];
+      for (final e in rows) {
+        final id = (e['id'] as num).toInt();
         out.add(CPost(
-            (e['id'] as num).toInt(),
-            (e['user_id'] ?? '') as String,
-            pr is Map ? ((pr['name'] ?? 'Trader') as String) : 'Trader',
-            (e['body'] ?? '') as String,
-            (e['tag'] ?? '') as String,
+            id,
+            '${e['user_id'] ?? ''}',
+            names['${e['user_id']}'] ?? 'Trader',
+            '${e['body'] ?? ''}',
+            '${e['tag'] ?? ''}',
             DateTime.parse(e['created_at'] as String).toLocal(),
-            likes.length,
-            likes.any((l) => l is Map && l['user_id'] == uid)));
+            likeCount[id] ?? 0,
+            mine.contains(id)));
       }
       return out;
-    } catch (_) {
+    } catch (e) {
+      postsErr = 'data ${e.runtimeType}';
       return null;
     }
   }

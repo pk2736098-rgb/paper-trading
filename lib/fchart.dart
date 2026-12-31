@@ -115,7 +115,19 @@ class _FullChartState extends State<FullChartPage> {
 
   // ---------- data ----------
 
+  bool _fetching = false;
+
   Future<void> _fetch({bool full = false}) async {
+    if (_fetching && !full) return;
+    _fetching = true;
+    try {
+      await _fetchInner(full: full);
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  Future<void> _fetchInner({bool full = false}) async {
     final s = sym, t = tf;
     final lim = (full || candles.isEmpty) ? 500 : 3;
     try {
@@ -1182,6 +1194,9 @@ class _FullChartState extends State<FullChartPage> {
                 _topBar(live, chg),
                 Expanded(
                   child: Stack(children: [
+                    if (candles.isEmpty)
+                      const Center(
+                          child: CircularProgressIndicator(strokeWidth: 2)),
                     Positioned.fill(
                       child: LayoutBuilder(builder: (context, cons) {
                         _size = Size(cons.maxWidth, cons.maxHeight);

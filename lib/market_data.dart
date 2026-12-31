@@ -302,7 +302,38 @@ List<List<double>> _dedupe(List<List<double>> a, double ms) {
 }
 
 // Yahoo ke candles ko Binance ke format me badalta hai: [timeMs, "o","h","l","c","v"]
-Future<List<List<dynamic>>> yahooKlines(String s, String tf) async {
+final Map<String, Future<List<List<dynamic>>>> _fly = {};
+
+Future<List<List<dynamic>>> yahooKlines(String s, String tf) {
+  final key = '$s|$tf';
+  return _fly[key] ??=
+      _yahooKlinesRaw(s, tf).whenComplete(() => _fly.remove(key));
+}
+
+// query1 aur query2 dono ko ek saath bhejo, jo pehle de wahi lo
+Future<http.Response> _yGet(String path) {
+  final c = Completer<http.Response>();
+  var fails = 0;
+  void bad(Object e) {
+    if (++fails == 2 && !c.isCompleted) c.completeError(e);
+  }
+
+  for (final h in const ['query1', 'query2']) {
+    http
+        .get(Uri.parse('https://$h.finance.yahoo.com$path'), headers: _yh)
+        .timeout(const Duration(seconds: 8))
+        .then((r) {
+      if (r.statusCode == 200) {
+        if (!c.isCompleted) c.complete(r);
+      } else {
+        bad('http ${r.statusCode}');
+      }
+    }, onError: (Object e) => bad(e));
+  }
+  return c.future;
+}
+
+Future<List<List<dynamic>>> _yahooKlinesRaw(String s, String tf) async {
   final key = '$s|$tf';
   final t0 = _kTime[key];
   final cached = _kCache[key];
@@ -313,13 +344,8 @@ Future<List<List<dynamic>>> yahooKlines(String s, String tf) async {
   }
   final cfg = _yTf[tf] ?? const ['15m', '5d'];
   try {
-    final r = await http
-        .get(
-            Uri.parse(
-                'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(ySym(s))}?interval=${cfg[0]}&range=${cfg[1]}'),
-            headers: _yh)
-        .timeout(const Duration(seconds: 10));
-    if (r.statusCode != 200) return cached ?? <List<dynamic>>[];
+    final r = await _yGet(
+        '/v8/finance/chart/${Uri.encodeComponent(ySym(s))}?interval=${cfg[0]}&range=${cfg[1]}');
     final res = jsonDecode(r.body)['chart']['result'][0];
     final ts = (res['timestamp'] as List?) ?? const [];
     final q = res['indicators']['quote'][0];
