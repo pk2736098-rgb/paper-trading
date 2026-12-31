@@ -9,7 +9,6 @@ import 'watch.dart' show box;
 
 const _lime = Color(0xFFA6FC2A);
 
-String _pct(double v) => '${v >= 0 ? '+' : ''}${v.toStringAsFixed(2)}%';
 
 class _R {
   final String n;
@@ -57,7 +56,7 @@ class _RankBoardState extends State<RankBoard> {
       } else {
         failed = false;
         rows = [
-          for (final x in r) _R(x.name, x.pnl, x.id == cloud.uid),
+          for (final x in r) _R(x.name, x.equity, x.id == cloud.uid),
         ];
       }
     });
@@ -95,9 +94,9 @@ class _RankBoardState extends State<RankBoard> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: r.me ? const Color(0xFFF5C84C) : Colors.white)),
-        Text(r.empty ? '' : _pct(r.pct),
+        Text(r.empty ? '' : money(r.pct),
             style: TextStyle(
-                color: r.pct >= 0 ? _lime : const Color(0xFFFF5A5F),
+                color: r.pct >= start ? _lime : const Color(0xFFFF5A5F),
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.4)),
@@ -148,9 +147,9 @@ class _RankBoardState extends State<RankBoard> {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: r.me ? const Color(0xFFF5C84C) : Colors.white))),
-          Text(_pct(r.pct),
+          Text(money(r.pct),
               style: TextStyle(
-                  color: r.pct >= 0 ? _lime : const Color(0xFFFF5A5F),
+                  color: r.pct >= start ? _lime : const Color(0xFFFF5A5F),
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
                   letterSpacing: 0.4)),
@@ -215,7 +214,7 @@ class _RankBoardState extends State<RankBoard> {
                       child: Text(
                           failed
                               ? 'Naya data nahi aaya, internet check karo.'
-                              : 'Rank P&L % se banta hai (Add Money aur bonus ka paisa nahi gina jata). Sab asli users hain.',
+                              : 'Rank balance se banta hai: jiske account me sabse zyada balance, wo sabse upar. Sab asli users hain.',
                           style: const TextStyle(
                               color: Colors.grey, fontSize: 11.5)),
                     ),

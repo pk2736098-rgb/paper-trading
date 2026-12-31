@@ -136,5 +136,5 @@ final bonus = Bonus();
 double pnlPct() =>
     (store.total - start - bonus.total + bonus.carry) / start * 100;
 
-// Rank ke liye equity (reset se pehle ka P&L jodkar)
-double rankEquity() => store.total + bonus.carry;
+// Rank balance (equity) se banta hai
+double rankEquity() => store.total;

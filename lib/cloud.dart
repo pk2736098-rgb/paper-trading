@@ -339,7 +339,7 @@ class Cloud extends ChangeNotifier {
   Future<List<TopP>?> fetchTop() async {
     if (!await _ok()) return null;
     final r = await _raw('GET',
-        '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&order=pnl_pct.desc&limit=100');
+        '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&order=equity.desc&limit=100');
     if (r == null || r.statusCode != 200) return null;
     try {
       return [
