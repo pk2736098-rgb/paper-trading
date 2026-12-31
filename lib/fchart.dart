@@ -178,12 +178,14 @@ class _FullChartState extends State<FullChartPage> {
     }
   }
 
-  // Forex / gold me Yahoo kabhi candle nahi deta: live bhav se current
-  // candle chalti rahe. Bhav badla ho tabhi nayi candle banti hai.
+  // Candle aur bhav ki line ek hi source se chalein: current candle ka close
+  // hamesha live bhav ke barabar. (Forex / gold me Yahoo candle nahi deta tab bhi chalti hai.) Bhav badla ho tabhi nayi candle banti hai.
   void _liveTick() {
-    if (!isYahoo(sym) || candles.isEmpty) return;
-    if (tf != '1m' && tf != '5m' && tf != '15m') return;
-    if (sym.startsWith('^') || sym.contains('.')) return;
+    if (candles.isEmpty) return;
+    if (isYahoo(sym)) {
+      if (tf != '1m' && tf != '5m' && tf != '15m') return;
+      if (sym.startsWith('^') || sym.contains('.')) return;
+    }
     final p = store.price[sym];
     if (p == null || p <= 0) return;
     final ms = _ivMs(tf);
@@ -1171,6 +1173,7 @@ class _FullChartState extends State<FullChartPage> {
           child: ListenableBuilder(
             listenable: store,
             builder: (context, _) {
+              _liveTick();
               final live = store.price[sym] ??
                   (candles.isNotEmpty ? candles.last.c : 0.0);
               final chg = store.change[sym] ?? 0.0;
