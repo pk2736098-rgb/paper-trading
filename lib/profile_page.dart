@@ -80,7 +80,7 @@ class _ProfilePageState extends State<ProfilePage> {
       pwCtl.clear();
       pw2Ctl.clear();
       bonus.syncRefs();
-      cloud.pushScore(store.total, pnlPct(), force: true);
+      cloud.pushScore(rankEquity(), pnlPct(), force: true);
     }
   }
 
@@ -312,14 +312,12 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _resetAccount() async {
-    if (await _confirm('Reset practice account?',
-        'Your balance will go back to \$10,000 and all positions, history and bonus will be removed.',
+    if (await _confirm('Reset balance?',
+        'Your balance will go back to \$10,000 (plus any referral bonus) and open positions will be closed. Your rank, history and referral bonus stay as they are.',
         icon: Icons.restart_alt_rounded, yes: 'Reset', danger: true)) {
-      store.reset();
-      tradeLog.clearAll();
-      bonus.clear();
-      monthStats.clear();
-      _snack('Account reset ho gaya');
+      final pnlSoFar = store.total - start - bonus.total + bonus.carry;
+      bonus.resetKeep(pnlSoFar);
+      _snack('Balance reset ho gaya');
     }
   }
 

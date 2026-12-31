@@ -116,6 +116,7 @@ class _FullChartState extends State<FullChartPage> {
   // ---------- data ----------
 
   bool _fetching = false;
+  bool _stale = false;
 
   Future<void> _fetch({bool full = false}) async {
     if (_fetching && !full) return;
@@ -129,7 +130,21 @@ class _FullChartState extends State<FullChartPage> {
 
   Future<void> _fetchInner({bool full = false}) async {
     final s = sym, t = tf;
-    final lim = (full || candles.isEmpty) ? 500 : 3;
+    if (candles.isEmpty && isYahoo(s)) {
+      final d = await yahooDisk(s, t);
+      if (d.isNotEmpty && mounted && s == sym && t == tf && candles.isEmpty) {
+        setState(() {
+          candles = [
+            for (final k in d)
+              Candle((k[0] as num).toDouble(), double.parse('${k[1]}'),
+                  double.parse('${k[2]}'), double.parse('${k[3]}'),
+                  double.parse('${k[4]}'), double.parse('${k[5]}'))
+          ];
+        });
+        _stale = true;
+      }
+    }
+    final lim = (full || candles.isEmpty || _stale) ? 500 : 3;
     try {
       final r = await http.get(Uri.https(host, '/api/v3/klines',
           {'symbol': s, 'interval': t, 'limit': '$lim'}));
@@ -144,6 +159,7 @@ class _FullChartState extends State<FullChartPage> {
               double.parse(k[4]),
               double.parse(k[5]))
       ];
+      _stale = false;
       setState(() {
         if (lim > 10) {
           candles = fresh;

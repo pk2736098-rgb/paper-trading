@@ -53,7 +53,7 @@ class _AppGateState extends State<AppGate> with WidgetsBindingObserver {
     premium.load();
   }
 
-  void _pushScore() => cloud.pushScore(store.total, pnlPct());
+  void _pushScore() => cloud.pushScore(rankEquity(), pnlPct());
 
   @override
   void dispose() {

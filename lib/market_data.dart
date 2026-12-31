@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'common.dart';
 
 class Inst {
@@ -302,6 +303,28 @@ List<List<double>> _dedupe(List<List<double>> a, double ms) {
 }
 
 // Yahoo ke candles ko Binance ke format me badalta hai: [timeMs, "o","h","l","c","v"]
+// Pichhli baar ke candles phone me save: chart turant khule
+Future<void> _diskSave(String s, String tf, List<List<dynamic>> rows) async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    final cut = rows.length > 300 ? rows.sublist(rows.length - 300) : rows;
+    await p.setString('yk_${s}_$tf', jsonEncode(cut));
+  } catch (_) {}
+}
+
+Future<List<List<dynamic>>> yahooDisk(String s, String tf) async {
+  try {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getString('yk_${s}_$tf');
+    if (raw == null) return [];
+    return [
+      for (final e in jsonDecode(raw) as List) List<dynamic>.from(e as List)
+    ];
+  } catch (_) {
+    return [];
+  }
+}
+
 final Map<String, Future<List<List<dynamic>>>> _fly = {};
 
 Future<List<List<dynamic>>> yahooKlines(String s, String tf) {
@@ -380,6 +403,7 @@ Future<List<List<dynamic>>> _yahooKlinesRaw(String s, String tf) async {
     ];
     _kCache[key] = out;
     _kTime[key] = DateTime.now();
+    _diskSave(s, tf, out);
     final pn = res['meta']['regularMarketPrice'];
     if (pn is num) store.price[s] = pn.toDouble();
     return out;

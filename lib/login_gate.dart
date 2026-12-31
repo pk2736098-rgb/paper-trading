@@ -89,7 +89,7 @@ class _LoginGateState extends State<LoginGate>
     }
     await _freshIfNewAccount(prev);
     bonus.syncRefs();
-    cloud.pushScore(store.total, pnlPct(), force: true);
+    cloud.pushScore(rankEquity(), pnlPct(), force: true);
   }
 
   Future<void> _google() async {
@@ -131,7 +131,7 @@ class _LoginGateState extends State<LoginGate>
         }
         await _freshIfNewAccount(prev);
         bonus.syncRefs();
-        cloud.pushScore(store.total, pnlPct(), force: true);
+        cloud.pushScore(rankEquity(), pnlPct(), force: true);
         return;
       }
     } catch (_) {

@@ -47,7 +47,7 @@ class _RankBoardState extends State<RankBoard> {
       if (mounted) setState(() => loading = false);
       return;
     }
-    await cloud.pushScore(store.total, pnlPct(), force: true);
+    await cloud.pushScore(rankEquity(), pnlPct(), force: true);
     final r = await cloud.fetchTop();
     if (!mounted) return;
     setState(() {

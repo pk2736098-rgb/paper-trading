@@ -34,6 +34,7 @@ class Bonus extends ChangeNotifier {
   bool loaded = false;
   int claimedRefs = 0;
   String claimUid = '';
+  double carry = 0; // reset se pehle ka P&L: rank score na badle
 
   Future<void> load() async {
     loaded = true;
@@ -45,6 +46,7 @@ class Bonus extends ChangeNotifier {
         total = (d['t'] as num).toDouble();
         claimedRefs = ((d['c'] ?? 0) as num).toInt();
         claimUid = (d['cu'] ?? '') as String;
+        carry = ((d['rc'] ?? 0) as num).toDouble();
         used
           ..clear()
           ..addAll(List<String>.from(d['u'] as List));
@@ -56,7 +58,7 @@ class Bonus extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('bonus_v1', jsonEncode(
-        {'t': total, 'u': used, 'c': claimedRefs, 'cu': claimUid}));
+        {'t': total, 'u': used, 'c': claimedRefs, 'cu': claimUid, 'rc': carry}));
   }
 
   void grant(double amt) {
@@ -106,7 +108,21 @@ class Bonus extends ChangeNotifier {
     }
   }
 
+  // Balance reset: sirf balance $10,000 + bonus; rank score wahi rahe
+  void resetKeep(double pnlSoFar) {
+    carry = pnlSoFar;
+    store.pos.clear();
+    store.orders.clear();
+    store.curve.clear();
+    store.cash = start + total;
+    store.save();
+    _save();
+    store.refresh();
+    notifyListeners();
+  }
+
   void clear() {
+    carry = 0;
     total = 0;
     used.clear();
     _save();
@@ -117,4 +133,8 @@ class Bonus extends ChangeNotifier {
 final bonus = Bonus();
 
 // P&L %, jisme add kiya hua / bonus ka paisa nahi gina jata
-double pnlPct() => (store.total - start - bonus.total) / start * 100;
+double pnlPct() =>
+    (store.total - start - bonus.total + bonus.carry) / start * 100;
+
+// Rank ke liye equity (reset se pehle ka P&L jodkar)
+double rankEquity() => store.total + bonus.carry;
