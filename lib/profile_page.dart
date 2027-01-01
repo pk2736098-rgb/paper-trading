@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'common.dart';
 import 'auth.dart';
@@ -321,6 +322,38 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _openUrl(String u) async {
+    try {
+      await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      _snack('Link nahi khul paya');
+    }
+  }
+
+  Future<void> _disclaimer() async {
+    await showDialog<void>(
+        context: context,
+        builder: (c) => _PDialog(
+              icon: Icons.warning_amber_rounded,
+              title: 'Disclaimer',
+              message:
+                  'Paper Trading Pro Max uses virtual money only. No real money is involved and nothing here can be withdrawn.\n\nPrices, charts and community posts are for practice and education. They are not financial advice, and market data may be delayed or wrong.\n\nVirtual profits do not guarantee real profits. Real trading involves risk of loss.',
+              confirm: 'I understand',
+              cancel: 'Close',
+              onCancel: () => Navigator.pop(c),
+              onConfirm: () => Navigator.pop(c),
+            ));
+  }
+
+  Widget _sectionLabel(String t) => Padding(
+        padding: const EdgeInsets.only(left: 6, top: 10, bottom: 8),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.grey, fontWeight: FontWeight.w700, fontSize: 13)),
+      );
+
+  Widget _chev() => const Icon(Icons.chevron_right, color: Colors.grey);
+
   Future<void> _logout() async {
     final ok = await _confirm('Logout', 'Are you sure you want to logout?',
         icon: Icons.logout_rounded, yes: 'Logout');
@@ -623,6 +656,40 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: _clearHistory),
         _tile(Icons.restart_alt, 'Practice account reset',
             sub: 'Balance wapas \$10,000', onTap: _resetAccount),
+        _sectionLabel('About'),
+        _tile(Icons.info_outline, 'App', sub: 'Paper Trading Pro Max'),
+        _tile(Icons.currency_rupee, 'Money', sub: 'Virtual (Paper)'),
+        _sectionLabel('Legal'),
+        _tile(Icons.lock_outline, 'Privacy Policy',
+            trailing: _chev(),
+            onTap: () => _openUrl('https://pk2736098-rgb.github.io/privacy.html')),
+        _tile(Icons.description_outlined, 'Terms & Conditions',
+            trailing: _chev(),
+            onTap: () => _openUrl('https://pk2736098-rgb.github.io/terms.html')),
+        _tile(Icons.warning_amber_rounded, 'Disclaimer',
+            trailing: _chev(), onTap: _disclaimer),
+        GestureDetector(
+          onTap: () => _openUrl(
+              'mailto:pk2736098@gmail.com?subject=Paper%20Trading%20Pro%20Max%20support'),
+          child: Container(
+            margin: const EdgeInsets.only(top: 4, bottom: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            decoration: BoxDecoration(
+                color: const Color(0xFF22C55E),
+                borderRadius: BorderRadius.circular(28)),
+            child: const Row(children: [
+              Icon(Icons.forum_outlined, color: Colors.white),
+              SizedBox(width: 12),
+              Expanded(
+                  child: Text('Contact Us',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700))),
+              Icon(Icons.chevron_right, color: Colors.white),
+            ]),
+          ),
+        ),
         _tile(Icons.logout, 'Logout', onTap: _logout),
         _tile(Icons.delete_outline, 'Account delete karo',
             color: const Color(0xFFEF4444), onTap: _deleteAccount),
