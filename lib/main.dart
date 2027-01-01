@@ -21,6 +21,7 @@ import 'profile_hero.dart';
 import 'chart_hub.dart';
 import 'journal.dart';
 import 'flip_card.dart';
+import 'daily_bonus.dart';
 
 void main() {
   runApp(MaterialApp(
@@ -101,6 +102,9 @@ class _HomeState extends State<Home> {
     store.load();
     loadTheme();
     timer = Timer.periodic(const Duration(seconds: 3), (_) => store.refresh());
+    Future.delayed(const Duration(milliseconds: 1500), () {
+      if (mounted) welcomeFlow(context);
+    });
   }
 
   @override

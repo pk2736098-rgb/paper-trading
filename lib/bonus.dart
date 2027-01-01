@@ -35,6 +35,38 @@ class Bonus extends ChangeNotifier {
   int claimedRefs = 0;
   String claimUid = '';
   double carry = 0; // reset se pehle ka P&L: rank score na badle
+  String lastDaily = ''; // daily bonus kab liya (YYYY-MM-DD)
+  int streak = 0;
+
+  static const dailyRewards = <double>[1000, 1250, 1500, 1750, 2000, 2500, 3000];
+
+  String _ymd(DateTime n) =>
+      '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+
+  // aaj ka bonus abhi baaki hai? (phone ki date peechhe karne se nahi milega)
+  bool get dailyReady => lastDaily.compareTo(_ymd(DateTime.now())) < 0;
+
+  int get nextDay {
+    if (lastDaily.isEmpty) return 1;
+    final y = _ymd(DateTime.now().subtract(const Duration(days: 1)));
+    return lastDaily == y ? streak + 1 : 1;
+  }
+
+  double rewardFor(int day) => dailyRewards[(day - 1) % dailyRewards.length];
+
+  double claimDaily() {
+    if (!dailyReady) return 0;
+    final d = nextDay;
+    final amt = rewardFor(d);
+    streak = d;
+    lastDaily = _ymd(DateTime.now());
+    store.cash += amt;
+    store.save();
+    _save();
+    store.refresh();
+    notifyListeners();
+    return amt;
+  }
 
   Future<void> load() async {
     loaded = true;
@@ -47,6 +79,8 @@ class Bonus extends ChangeNotifier {
         claimedRefs = ((d['c'] ?? 0) as num).toInt();
         claimUid = (d['cu'] ?? '') as String;
         carry = ((d['rc'] ?? 0) as num).toDouble();
+        lastDaily = (d['dl'] ?? '') as String;
+        streak = ((d['ds'] ?? 0) as num).toInt();
         used
           ..clear()
           ..addAll(List<String>.from(d['u'] as List));
@@ -58,7 +92,7 @@ class Bonus extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('bonus_v1', jsonEncode(
-        {'t': total, 'u': used, 'c': claimedRefs, 'cu': claimUid, 'rc': carry}));
+        {'t': total, 'u': used, 'c': claimedRefs, 'cu': claimUid, 'rc': carry, 'dl': lastDaily, 'ds': streak}));
   }
 
   void grant(double amt) {
@@ -123,6 +157,8 @@ class Bonus extends ChangeNotifier {
 
   void clear() {
     carry = 0;
+    lastDaily = '';
+    streak = 0;
     total = 0;
     used.clear();
     _save();
