@@ -104,9 +104,18 @@ class _CommunityState extends State<CommunityPage> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                Text(p.who,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700)),
+                Row(children: [
+                  Flexible(
+                      child: Text(p.who,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700))),
+                  if (cloud.verifiedIds.contains(p.uid))
+                    const Padding(
+                        padding: EdgeInsets.only(left: 5),
+                        child: Icon(Icons.verified,
+                            size: 16, color: Color(0xFF3B82F6))),
+                ]),
                 Text(_ago(p.at),
                     style: const TextStyle(color: Colors.grey, fontSize: 11.5)),
               ])),

@@ -43,6 +43,17 @@ Future<void> welcomeFlow(BuildContext context) async {
           barrierDismissible: false,
           builder: (_) => const _DailyDialog());
     }
+    if (!context.mounted) return;
+    final a = await cloud.fetchAnnouncement();
+    if (a != null && context.mounted) {
+      final id = ((a['id'] ?? 0) as num).toInt();
+      if ((p.getInt('ann_seen') ?? 0) != id) {
+        await p.setInt('ann_seen', id);
+        await showDialog<void>(
+            context: context,
+            builder: (_) => _AnnounceDialog('${a['title']}', '${a['body']}'));
+      }
+    }
   } finally {
     _running = false;
   }
@@ -295,4 +306,69 @@ class _DailyDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AnnounceDialog extends StatelessWidget {
+  final String title, body;
+  const _AnnounceDialog(this.title, this.body);
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+                colors: [Color(0xFF1B2547), Color(0xFF0C1226)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight),
+            border: Border.all(color: const Color(0xFF2E3D7A)),
+            boxShadow: [
+              BoxShadow(
+                  color: _blue.withOpacity(0.3), blurRadius: 40, spreadRadius: 1)
+            ],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                      colors: [Color(0xFF4F8FF9), Color(0xFF6D4AFF)])),
+              child: const Icon(Icons.campaign_rounded,
+                  size: 30, color: Colors.white),
+            ),
+            const SizedBox(height: 14),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white)),
+            const SizedBox(height: 10),
+            Text(body,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 15, height: 1.5, color: Color(0xFFC3CBE0))),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: _blue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(25))),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
+      );
 }

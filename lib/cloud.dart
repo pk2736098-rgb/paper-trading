@@ -33,6 +33,8 @@ class Cloud extends ChangeNotifier {
   String token = '', refresh = '', uid = '', name = '', email = '';
   String refCode = '';
   int refCount = 0;
+  bool isAdmin = false;
+  Set<String> verifiedIds = {};
   int _exp = 0;
   int _lastPush = 0;
   double _lastPct = -999999;
@@ -73,6 +75,7 @@ class Cloud extends ChangeNotifier {
     email = '';
     refCode = '';
     refCount = 0;
+    isAdmin = false;
     _exp = 0;
     _save();
     notifyListeners();
@@ -277,6 +280,21 @@ class Cloud extends ChangeNotifier {
       refCount = ((m['ref_count'] ?? 0) as num).toInt();
       notifyListeners();
     } catch (_) {}
+    _loadFlags();
+  }
+
+  // admin hai ya nahi (column na ho to chupchaap ignore)
+  Future<void> _loadFlags() async {
+    final r = await _raw('GET', '/rest/v1/profiles?id=eq.$uid&select=is_admin');
+    if (r == null || r.statusCode != 200) return;
+    try {
+      final l = jsonDecode(r.body) as List;
+      final v = l.isNotEmpty && l.first['is_admin'] == true;
+      if (v != isAdmin) {
+        isAdmin = v;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   Future<void> setName(String n) async {
@@ -286,6 +304,56 @@ class Cloud extends ChangeNotifier {
     await _raw('PATCH', '/rest/v1/profiles?id=eq.$uid',
         body: {'name': t.length > 20 ? t.substring(0, 20) : t},
         extra: {'Prefer': 'return=minimal'});
+  }
+
+  // ---------- announcement + admin ----------
+
+  Future<Map<String, dynamic>?> fetchAnnouncement() async {
+    if (!await _ok()) return null;
+    final r = await _raw('GET',
+        '/rest/v1/announcements?active=eq.true&select=id,title,body&order=id.desc&limit=1');
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      final l = jsonDecode(r.body) as List;
+      if (l.isEmpty) return null;
+      return Map<String, dynamic>.from(l.first as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> adminOverview() async {
+    if (!await _ok()) return null;
+    final r = await _raw('POST', '/rest/v1/rpc/admin_overview', body: {});
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      return Map<String, dynamic>.from(jsonDecode(r.body) as Map);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>?> adminUsers(String q) async {
+    if (!await _ok()) return null;
+    final r = await _raw('POST', '/rest/v1/rpc/admin_users',
+        body: {'p_q': q, 'p_limit': 200});
+    if (r == null || r.statusCode != 200) return null;
+    try {
+      return [
+        for (final e in (jsonDecode(r.body) as List))
+          Map<String, dynamic>.from(e as Map)
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // null = ho gaya, nahi to error text
+  Future<String?> adminCall(String fn, Map<String, dynamic> body) async {
+    if (!await _ok()) return 'Pehle login karo';
+    final r = await _raw('POST', '/rest/v1/rpc/$fn', body: body);
+    if (r == null || r.statusCode >= 300) return _err(r);
+    return null;
   }
 
   // ---------- backup ----------
@@ -338,8 +406,12 @@ class Cloud extends ChangeNotifier {
 
   Future<List<TopP>?> fetchTop() async {
     if (!await _ok()) return null;
-    final r = await _raw('GET',
-        '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&order=equity.desc&limit=100');
+    var r = await _raw('GET',
+        '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&banned=eq.false&order=equity.desc&limit=100');
+    if (r != null && r.statusCode == 400) {
+      r = await _raw('GET',
+          '/rest/v1/profiles?select=id,name,equity,pnl_pct&score_at=not.is.null&order=equity.desc&limit=100');
+    }
     if (r == null || r.statusCode != 200) return null;
     try {
       return [
@@ -403,6 +475,13 @@ class Cloud extends ChangeNotifier {
         for (final e in (jsonDecode(rn.body) as List)) {
           names['${e['id']}'] = '${e['name'] ?? 'Trader'}';
         }
+      }
+      final rv = await _raw('GET',
+          '/rest/v1/profiles?select=id&verified=eq.true&id=in.(${uids.join(',')})');
+      if (rv != null && rv.statusCode == 200) {
+        verifiedIds = {
+          for (final e in (jsonDecode(rv.body) as List)) '${e['id']}'
+        };
       }
       final rl = await _raw('GET',
           '/rest/v1/post_likes?select=post_id,user_id&post_id=in.(${ids.join(',')})');

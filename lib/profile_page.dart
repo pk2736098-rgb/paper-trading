@@ -17,6 +17,7 @@ import 'month_stats.dart';
 import 'acct_data.dart';
 import 'rank_page.dart';
 import 'pin_flow.dart';
+import 'admin_page.dart';
 
 const _gold = Color(0xFFF5C84C);
 
@@ -656,6 +657,12 @@ class _ProfilePageState extends State<ProfilePage> {
             onTap: _clearHistory),
         _tile(Icons.restart_alt, 'Practice account reset',
             sub: 'Balance wapas \$10,000', onTap: _resetAccount),
+        if (cloud.isAdmin)
+          _tile(Icons.admin_panel_settings_outlined, 'Admin panel',
+              sub: 'Users, posts, announcements, reports',
+              trailing: _chev(),
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const AdminPage()))),
         _sectionLabel('About'),
         _tile(Icons.info_outline, 'App', sub: 'Paper Trading Pro Max'),
         _tile(Icons.currency_rupee, 'Money', sub: 'Virtual (Paper)'),
