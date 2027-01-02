@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'common.dart';
 import 'keep_colors.dart';
@@ -34,6 +35,7 @@ class _MarketPageState extends State<MarketPage> {
   String q = '';
   String sort = 'def';
   final ctl = TextEditingController();
+  Timer? _deb;
 
   @override
   void initState() {
@@ -44,6 +46,7 @@ class _MarketPageState extends State<MarketPage> {
 
   @override
   void dispose() {
+    _deb?.cancel();
     ctl.dispose();
     super.dispose();
   }
@@ -142,7 +145,12 @@ class _MarketPageState extends State<MarketPage> {
           Expanded(
             child: TextField(
               controller: ctl,
-              onChanged: (v) => setState(() => q = v),
+              onChanged: (v) {
+                _deb?.cancel();
+                _deb = Timer(const Duration(milliseconds: 250), () {
+                  if (mounted) setState(() => q = v);
+                });
+              },
               decoration: const InputDecoration(
                 hintText: 'Search stock, crypto, forex...',
                 hintStyle: TextStyle(color: Colors.grey, fontSize: 14),

@@ -6,6 +6,7 @@ import 'keep_colors.dart';
 import 'cloud.dart';
 import 'bonus.dart';
 import 'watch.dart' show box;
+import 'skeleton.dart';
 
 const _lime = Color(0xFFA6FC2A);
 
@@ -26,6 +27,7 @@ class RankBoard extends StatefulWidget {
 class _RankBoardState extends State<RankBoard> {
   List<_R>? rows;
   bool loading = true, failed = false;
+  int shown = 20;
   Timer? t;
 
   @override
@@ -175,7 +177,7 @@ class _RankBoardState extends State<RankBoard> {
                   'Rank dekhne ke liye online login zaruri hai.\nProfile me Logout karke dobara Login ya Sign up karo.');
             }
             if (loading) {
-              return const Center(child: CircularProgressIndicator());
+              return const SkeletonList(count: 8, height: 64);
             }
             final list = rows;
             if (list == null) {
@@ -200,15 +202,21 @@ class _RankBoardState extends State<RankBoard> {
                 const SizedBox(height: 10),
                 Expanded(
                   child: ListView(children: [
-                    for (var i = 3; i < min(20, list.length); i++)
+                    for (var i = 3; i < min(shown, list.length); i++)
                       _row(list[i], i + 1),
-                    if (myIx >= 20) ...[
+                    if (myIx >= shown) ...[
                       const Padding(
                           padding: EdgeInsets.symmetric(vertical: 6),
                           child: Text('Aapka rank',
                               style: TextStyle(color: Colors.grey))),
                       _row(list[myIx], myIx + 1),
                     ],
+                    if (list.length > shown)
+                      Center(
+                        child: TextButton(
+                            onPressed: () => setState(() => shown += 20),
+                            child: const Text('Aur dikhao')),
+                      ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(

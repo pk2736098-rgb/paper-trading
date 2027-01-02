@@ -4,6 +4,7 @@ import 'common.dart';
 import 'cloud.dart';
 import 'watch.dart' show box;
 import 'composer.dart';
+import 'skeleton.dart';
 
 String _ago(DateTime t) {
   final m = DateTime.now().difference(t).inMinutes;
@@ -68,6 +69,7 @@ class CommunityPage extends StatefulWidget {
 
 class _CommunityState extends State<CommunityPage> {
   Timer? t;
+  int shown = 20;
 
   @override
   void initState() {
@@ -193,7 +195,17 @@ class _CommunityState extends State<CommunityPage> {
                                 child: Text('Abhi koi post nahi. Pehli post aap karo!',
                                     style: TextStyle(color: Colors.grey))),
                           ),
-                        for (final p in posts) _card(p),
+                        if (posts.isEmpty && social.loading)
+                          const SizedBox(
+                              height: 420,
+                              child: SkeletonList(count: 4, height: 110)),
+                        for (final p in posts.take(shown)) _card(p),
+                        if (posts.length > shown)
+                          Center(
+                            child: TextButton(
+                                onPressed: () => setState(() => shown += 20),
+                                child: const Text('Aur dikhao')),
+                          ),
                       ]),
                 ),
               ),
